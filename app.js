@@ -1,6 +1,6 @@
 'use strict';
 if(window.top!==window.self){try{window.top.location=window.self.location.href}catch{document.documentElement.style.display='none'}}
-const CLOUD={"url":"https://xeepmawsgfcrdaofzcyz.supabase.co","key":"sb_publishable_UFbtgeJFmonIB18l__xEKQ_pzHxNGDM"},defaultPeriods=[];
+const CLOUD={"url":"https://jfbafezxxrbxvpepjsnd.supabase.co","key":"sb_publishable_Kpk4Tnr51KusEL3nABdCvQ_EdWQKoZ8"},defaultPeriods=[];
 const groups='goals tasks milestones publications examDates examResults sessions reviews notes extraPoints chat phases requirements allocations attachments events journals proposals daily changeLog'.split(' ');
 const phaseGroups=['goals','tasks','milestones','publications','examDates','events','requirements','allocations','extraPoints'];
 const links={phaseId:'phases',projectId:'publications',milestoneId:'milestones',dependsOn:'milestones',requirementId:'requirements'};
@@ -112,7 +112,7 @@ function deviceName(){
 function healthR(){
  return heading('Çalışma alanı','Sistem sağlığı',deviceName()+' · '+statusR(),btn(testingR?'Kontrol ediliyor…':'Sistemi test et','testR','refresh','primary'))+
  section('Bağlantı raporu',reportR.map(([name,info,pass])=>'<div class="taskrow"><strong class="grow">'+h(name)+'</strong><span class="'+(pass===false?'redR':'')+'">'+h(info)+'</span></div>').join('')||'Bulutu, cihaz belleğini ve yapay zekâ bağlantısını sınar. Akademik kayıtlara dokunmaz.')+
- section('Yapay zekâ','<p>'+(ai.seen?'Bilgisayarın son görüldüğü an: '+h(new Date(ai.seen).toLocaleString('tr-TR')):'Henüz kontrol edilmedi.')+'</p>'+btn('Gerçek yanıtı dene','probeR')+'<p>Sorular GYMOPS işçisi üzerinden OmniRoute’a gider: önce Claude, kullanım hakkı biterse GPT, en son Gemini. Soru ve plan özetin seçilen sağlayıcıya iletilir; yanıt okununca kuyruktan silinir.</p>')+
+ section('Yapay zekâ','<p>'+(ai.seen?'Bilgisayarın son görüldüğü an: '+h(new Date(ai.seen).toLocaleString('tr-TR')):'Henüz kontrol edilmedi.')+'</p>'+btn('Gerçek yanıtı dene','probeR')+'<p>Sorular Mac’indeki Akademik Rota programı üzerinden OmniRoute’a gider: önce Claude, kullanım hakkı biterse GPT, en son Gemini. Soru ve plan özetin seçilen sağlayıcıya iletilir; yanıt okununca kuyruktan silinir.</p>')+
  section('Çevrimdışı çalışma','<p>'+(offlineR?'Bu cihazda açık. '+(deviceReady?'Uygulama önbelleği hazır.':'Açılış denetimi için testi çalıştır.'):'Kapalı. Yalnızca kişisel cihazında aç. Bu tarayıcı profilini açan biri çevrimdışı kopyayı okuyabilir.')+'</p><p>'+h(cacheErrorR)+'</p>'+btn(offlineR?'Cihaz kopyasını kaldır':'Bu cihazda etkinleştir','trustR')+(pendingR?btn('Şimdi eşitle','syncR'):'')+btn('JSON yedeği indir','export')+'<p>Çevrimdışı değişiklikler uygulama açıkken bağlantı gelince gönderilir. Tarayıcı verilerini silmeden önce eşitle.</p>')+
  section('Uygulama olarak kullan',standaloneR()?'<p>Uygulama olarak açık.</p>':btn('Uygulamayı yükle','installR','download','primary')+'<p>Bir kez yükle; sonraki açılışlarda Akademik Rota simgesini kullan.</p>')
 }
@@ -125,7 +125,7 @@ async function diagnoseR(probe){
  try{const k='probe-'+uid();await diskR(k,k);const ok=await diskR(k)===k;await diskR(k,null);item('Cihazda yazma ve okuma',ok?'Başarılı':'Hata',ok)}catch{item('Cihaz belleği','Erişim yok',false)}
  if(offlineR){await startR();const copy=await diskR('current');item('Çevrimdışı açılış',deviceReady&&copy?'Kopya ve önbellek hazır':'Kopya eksik',!!(deviceReady&&copy))}
  if(state.settings.noDesk){item('Yapay zekâ','Ayarlardan kapatılmış');return}
- const on=await aiCheck(true);item('Yapay zekâ bilgisayarı',on?'Açık':'Mac ya da Windows açık değil',on);
+ const on=await aiCheck(true);item('Yapay zekâ bilgisayarı',on?'Açık':'Mac açık değil',on);
  if(probe&&on)try{const r=await aiChat([{role:'user',content:'Yalnızca ROTA-OK yaz.'}],'{}',AbortSignal.timeout(180000));item('Gerçek yanıt',r.answer.includes('ROTA-OK')?'Başarılı · '+r.model:'Beklenmeyen yanıt',r.answer.includes('ROTA-OK'))}catch(e){item('Gerçek yanıt',e.message,false)}
  }finally{testingR=false;if(view==='health')render()}
 }
@@ -137,7 +137,7 @@ document.addEventListener('click',async e=>{
  if(cmd==='installR'){if(installR){const p=installR;installR=null;try{await p.prompt()}catch{installGuideR()}}else installGuideR();return}
  if(cmd==='trustR'){
  if(pendingR||saving||saveError)return notify('Önce eşitlemeyi tamamla.');
- if(offlineR){await diskR('current',null);offlineR=false;localStorage.removeItem('trustedR');await (await navigator.serviceWorker?.getRegistration())?.unregister();for(const k of await caches.keys())if(k.startsWith('rota-shell-'))await caches.delete(k)}
+ if(offlineR){await diskR('current',null);offlineR=false;localStorage.removeItem('trustedR');await (await navigator.serviceWorker?.getRegistration())?.unregister();indexedDB.deleteDatabase('rota-kabuk')}
  else{offlineR=true;if(!await snapshotR(state,false)){offlineR=false;throw Error(cacheErrorR)}localStorage.setItem('trustedR','1');await startR()}
  render()
  }
@@ -384,7 +384,7 @@ function exportCSV(k){
 }
 function storageText(){const n=new TextEncoder().encode(JSON.stringify(state)).length;return 'Kayıtların '+fmt(n/1024)+' KB. 8 MB sınırın %'+(n/80000).toLocaleString('tr-TR',{maximumFractionDigits:1})+' kadarı dolu.'}
 function settingsExtra(){
- return section('Depolama',storageText()+' Tam yedeğini düzenli olarak indir.')+section('Sürüm geçmişi',btn('Geçmişi getir','versions')+btn('Son işlemi geri al','undoLast')+'<p>Son 20 değişiklik ve son 10 günün kapanış hâli saklanır. GYMOPS’un gece yedeği de bu kayıtları kapsar.</p>'+versionList.map(v=>btn('#'+v.revision+' · '+new Date(v.updated_at).toLocaleString('tr-TR'),'restore:'+v.revision)).join(''))+
+ return section('Depolama',storageText()+' Tam yedeğini düzenli olarak indir.')+section('Sürüm geçmişi',btn('Geçmişi getir','versions')+btn('Son işlemi geri al','undoLast')+'<p>Son 20 değişiklik ve son 10 günün kapanış hâli saklanır. Mac açıkken günde bir yedek de Mac’ine kaydedilir.</p>'+versionList.map(v=>btn('#'+v.revision+' · '+new Date(v.updated_at).toLocaleString('tr-TR'),'restore:'+v.revision)).join(''))+
  section('Otomatik öneri kuralları',rules.map(([k,l])=>'<p>'+h(l)+' · '+(state.settings['no_'+k]?'Kapalı':'Açık')+'</p>').join('')+btn('Kuralları ve eklentileri düzenle','edit:settings'))+
  section('Excel için CSV · son yedek: '+dateFmt(state.settings.lastBackup),Object.keys(schemas).filter(k=>Array.isArray(state[k])).map(k=>btn(schemas[k].title,'csv:'+k)).join(''))
 }
@@ -844,10 +844,10 @@ function actionRequest(raw){
  actionClarification=null;return '';
 }
 
-// Bulut katmanı: GYMOPS ile aynı Supabase projesi, ayrı koleksiyonlar. Şema değişikliği gerektirmez.
+// Bulut katmanı: Akademik Rota'nın kendi Supabase projesi (şema: supabase/sema.sql).
 //   docs rota/durum          → {app,at,state}; satırın "version" değeri uygulamanın revision değeridir
 //   docs rota-gecmis/s0..s19 → son 20 sürüm (sıkıştırılmış), g0..g9 → önceki günlerin son hâli
-//   ai_jobs                  → yapay zekâ kuyruğu; GYMOPS işçisi OmniRoute ile yanıtlar
+//   ai_jobs                  → yapay zekâ kuyruğu; Mac'teki Akademik Rota programı (isci/isci.mjs) OmniRoute ile yanıtlar
 // Geçmiş sabit yuvalara yazılır: yer büyümez ve silme olayı üretmez.
 const HIST_RECENT=20,HIST_DAYS=10;
 const sb=globalThis.supabase?.createClient(CLOUD.url,CLOUD.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
@@ -883,7 +883,7 @@ async function cloudRead(){
  const rows=await cloudRun(cloudDocs().select('version,data').eq('collection','rota').eq('id','durum').limit(1));
  if(!rows.length){
   // Boş sonuç iki anlama gelebilir: henüz kayıt yok ya da bu hesap sahip değil.
-  if(!await cloudRun(sb.rpc('is_owner')))throw Object.assign(Error('Bu hesabın Akademik Rota kayıtlarına erişim izni yok. GYMOPS hesabınla giriş yap.'),{status:403});
+  if(!await cloudRun(sb.rpc('is_owner')))throw Object.assign(Error('Bu hesabın Akademik Rota kayıtlarına erişim izni yok.'),{status:403});
   throw Object.assign(Error('Henüz kayıt yok.'),{status:404,empty:true})
  }
  const {version,data}=rows[0],state=migrate(data.state);
@@ -938,7 +938,7 @@ let ai={online:null,seen:0,checked:0,model:''},aiAbort=null;
 async function aiCheck(force=false){
  if(!force&&Date.now()-ai.checked<20000)return ai.online;
  try{
-  const rows=await cloudRun(cloudDocs().select('seen:data->>lastSeen').eq('collection','system').eq('id','isci').limit(1),8000);
+  const rows=await cloudRun(cloudDocs().select('seen:data->>lastSeen').eq('collection','sistem').eq('id','isci').limit(1),8000);
   ai.seen=Date.parse(rows[0]?.seen||'')||0;ai.online=Date.now()-ai.seen<AI_FRESH;
  }catch{ai.online=false}
  ai.checked=Date.now();return ai.online
@@ -973,7 +973,7 @@ async function aiChat(messages,context,signal,limit=330000){
 const gate=(title,body)=>{$('#app').innerHTML='<div class="loading gate"><img class="brandmark" src="brand.svg" alt="Akademik Rota logosu" width="42" height="42"><h2>'+h(title)+'</h2>'+body+'<p id="gateMsg" role="alert"></p></div>'};
 const gateSay=t=>{const m=$('#gateMsg');if(m)m.textContent=t};
 function loginScreen(msg=''){
- gate('Akademik Rota','<p>GYMOPS’ta kullandığın e-posta ve şifreyle giriş yap.</p><form id="loginForm"><label for="loginMail">E-posta</label><input id="loginMail" type="email" autocomplete="username" required><label for="loginPass">Şifre</label><input id="loginPass" type="password" autocomplete="current-password" required><button class="btn primary">Giriş yap</button></form>');
+ gate('Akademik Rota','<p>Akademik Rota için belirlediğin e-posta ve şifreyle giriş yap.</p><form id="loginForm"><label for="loginMail">E-posta</label><input id="loginMail" type="email" autocomplete="username" required><label for="loginPass">Şifre</label><input id="loginPass" type="password" autocomplete="current-password" required><button class="btn primary">Giriş yap</button></form>');
  gateSay(msg)
 }
 function firstRun(){
@@ -996,7 +996,7 @@ async function startCloud(){
 }
 async function signOutCloud(){
  if(saving||pendingR||saveError)return notify('Önce eşitlemeyi tamamla.');
- if(!confirm('Bu tarayıcıda çıkış yapılsın mı? GYMOPS aynı oturumu kullandığı için oradan da çıkılır. Bu cihazdaki çevrimdışı kopya silinir; buluttaki kayıtların kalır.'))return;
+ if(!confirm('Bu tarayıcıda çıkış yapılsın mı? Bu cihazdaki çevrimdışı kopya silinir; buluttaki kayıtların kalır.'))return;
  await diskR('current',null).catch(()=>{});offlineR=false;localStorage.removeItem('trustedR');
  await sb.auth.signOut({scope:'local'}).catch(()=>{});location.reload()
 }
@@ -1033,7 +1033,7 @@ const starterQuestions=['Kritik eşiğim nedir?','Haftamı değerlendir','Bugün
 function aiLine(){
  const off=state.settings.noDesk;
  const text=off?'Kayıt asistanı':localBusy?'Yanıt hazırlanıyor…':ai.online===null?'Bağlantı kontrol ediliyor…':ai.online?'Yapay zekâ hazır':'Yapay zekâ kapalı · kayıtlar açık';
- return '<div class="desk assistantConnection"><div class="deskLine"><strong>'+h(text)+'</strong>'+(!off&&!localBusy&&ai.online===false?btn('Yeniden dene','aiCheck','','secondary'):'')+'</div>'+(!off&&ai.online===false?'<small>Serbest sohbet için Mac ya da Windows bilgisayarın açık olmalı. Görev, süre ve yayın kayıtları her zaman çalışır.</small>':'')+'</div>'
+ return '<div class="desk assistantConnection"><div class="deskLine"><strong>'+h(text)+'</strong>'+(!off&&!localBusy&&ai.online===false?btn('Yeniden dene','aiCheck','','secondary'):'')+'</div>'+(!off&&ai.online===false?'<small>Serbest sohbet için Mac’in açık olmalı. Görev, süre ve yayın kayıtları her zaman çalışır.</small>':'')+'</div>'
 }
 function localUI(){
  return '<div id="localPanel">'+aiLine()+'<div class="dailyOptions">'+starterQuestions.map((t,i)=>btn(t,'summary'+i,'','secondary')).join('')+'</div><div id="localTalk" aria-live="polite">'+localThread.map(m=>'<div class="message '+(m.role==='user'?'user':'')+'"><small>'+(m.role==='user'?'Sen':m.model?'Yapay zekâ · '+h(m.model):'Kayıtlardan')+'</small>'+h(m.content)+'</div>').join('')+'</div><p id="localNotice" role="status">'+h(localStatus)+'</p><div class="dailyOptions">'+(localBusy?btn('Durdur','localOff','','icon'):'')+(localThread.length?btn('Sohbeti temizle','localClear','','icon'):'')+'</div></div>'
@@ -1126,7 +1126,7 @@ async function localAsk(raw,act=''){
  const ready=await aiCheck(true);
  if(ctrl.signal.aborted)return;
  if(ready)return askCloud(ctrl);
- aiAbort=null;recordFallback('Mac ve Windows bilgisayarın kapalı görünüyor; yanıt kayıtlarından hazırlandı.')
+ aiAbort=null;recordFallback('Mac’in kapalı görünüyor; yanıt kayıtlarından hazırlandı.')
 }
 async function aiTick(){
  if(!state||state.settings.noDesk||document.hidden||localBusy||!onlineR()||!$('#localPanel'))return;
