@@ -244,7 +244,7 @@ function applyChange(base,next,{source='Form'}={}){
  const s=next.op?structuredClone(base):next;
  if(next.op){const {collection:k,id,patch}=next;setRow(s,k,id,next.op==='remove'?null:{...base[k].find(x=>x.id===id),...patch,id})}
  check(s);
- if(!['Geri alma','İçe aktar'].includes(source))propose(s,edits(base,s));
+ if(!['Geri alma','İçe aktar','Ekleme'].includes(source))propose(s,edits(base,s));
  const batch=source==='Mesaj'?s.daily.at(-1).batch:uid(),at=Date.now();
  if(source!=='İçe aktar')for(const e of edits(base,s))s.changeLog.push({...e,batch,at,source,recordId:e.id,id:uid()});
  s.changeLog=s.changeLog.slice(-1000);
@@ -311,8 +311,31 @@ function download(name,text,type='application/json'){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
 function exportData(){state.settings.lastBackup=today();download('Akademik-Rota-'+today()+'.json',JSON.stringify(state,null,2));save('Yedek')}
+// Ekleme dosyası: kayıtları silmeden yenilerini ekler; senin değiştirdiğin alanlara dokunmaz.
+const addGroups=['tasks','goals','publications','extraPoints','notes'],addSettings=['source','sourceDate','version','bookCap','eventCap'];
+function addFrom(base,file){
+ const s=structuredClone(base),done={added:[],updated:[],kept:[]},same=(a,b)=>eq(a??null,b??null)||(a??'')===''&&(b??'')==='';
+ if(file?.surum!==1||!Array.isArray(file.kayitlar)||file.kayitlar.length>300)throw Error('Ekleme dosyası tanınmadı.');
+ for(const {collection:k,id,patch,from} of file.kayitlar){
+ if(!patch||typeof patch!=='object'||!(k==='settings'?Object.keys(patch).every(f=>addSettings.includes(f)):addGroups.includes(k)&&typeof id==='string')||patch.verified)throw Error('Ekleme dosyasında geçersiz kayıt var.');
+ const row=k==='settings'?s.settings:s[k].find(x=>x.id===id);
+ if(!row){if(!from){s[k].push({phaseId:s.settings.activePhaseId,...patch,id});done.added.push(patch.title)}else done.kept.push(patch.title||id);continue}
+ if(!from&&k!=='settings'){done.kept.push(row.title);continue}
+ const name=k==='settings'?'Puan kuralı':row.short||row.title;let changed=false,kept=false;
+ for(const [f,v] of Object.entries(patch)){if(same(row[f],v))continue;if(same(row[f],from?.[f])){row[f]=v;changed=true}else kept=true}
+ if(changed)done.updated.push(name);if(kept)done.kept.push(name)
+ }
+ return {state:check(s),...done}
+}
+async function addFile(file){
+ if(pendingR||saving||saveError)return notify('Önce bekleyen kayıtların eşitlenmesini bekle.');
+ const r=addFrom(state,file),list=(t,a)=>a.length?t+' ('+a.length+'):\n'+a.slice(0,12).map(x=>'• '+x).join('\n')+(a.length>12?'\n• …':'')+'\n\n':'';
+ if(!r.added.length&&!r.updated.length)return notify('Bu dosyadaki her şey zaten kayıtlı.');
+ if(!confirm((file.baslik||'Ekleme dosyası')+'\n\n'+list('Eklenecek',r.added)+list('Güncellenecek',r.updated)+list('Sende farklı, dokunulmayacak',r.kept)+'Hiçbir kaydın silinmez. Devam edilsin mi?'))return;
+ state=r.state;if(await save('Ekleme'))notify(r.added.length+' kayıt eklendi, '+r.updated.length+' kayıt güncellendi.')
+}
 async function importFile(file){
- try{const s=check(migrate(JSON.parse(await file.text())));if(pendingR||saving||saveError||!confirm('Mevcut kayıtlar önce indirilecek. Ardından yedeği yükle?'))return;
+ try{const j=JSON.parse(await file.text());if(j?.tur==='rota-ekleme')return await addFile(j);const s=check(migrate(j));if(pendingR||saving||saveError||!confirm('Mevcut kayıtlar önce indirilecek. Ardından yedeği yükle?'))return;
  download('Onceki-Rota.json',JSON.stringify(state));state=s;if(await save('İçe aktar'))notify('Yedek yüklendi.')}
  catch(e){notify(e.message)}
 }
@@ -330,7 +353,7 @@ function setupExtras(){
  add('journals','Dergi',()=>[ftext('index','İndeks'),num('typicalReviewDays','Ortalama karar günü'),num('printing','Kabulden yayıma gün'),...src()]);
  add('attachments','Kanıt',()=>[ftext('url','Belge URL',{t:'url',required:true,full:true}),fselect('type','Tür',['Kabul yazısı','Sonuç belgesi','DOI','İndeks kanıtı','Danışman onayı','Diğer'])]);
  const extra={
- settings:()=>[...manualR.map(([k,t])=>ftext(k,t+' · belge veya karar referansı',{full:true})),num('extraLangR','Varsa ek kurumun dil alt sınırı'),fselect('activePhaseId','Aktif aşama',options('phases').slice(1)),ftext('brand','Yan menü alt başlığı'),ftext('langExams','Dil sınavları · virgülle ayır'),num('netGoal','Kişisel ALES toplam net hedefi'),ftext('rankFactors','Yazar sırası katsayıları (ör. 1,0.8,0.6)'),num('correspondingFactor','Sorumlu yazar katsayısı'),...src(),farea('aiProfile','Yapay zekâya tanıtımın (alanın, deneyimin, zorlandığın konular)'),farea('degreeNote','Mezuniyet yayın şartı notu'),fcheck('noDesk','Yapay zekâ sohbetini kapat (yalnız kayıt asistanı)'),fcheck('noDaily','Doğal dil kayıtlarını kapat'),fcheck('remember','Sohbeti bu site hesabında sakla (son 30 mesaj)'),...rules.map(([key,label])=>fcheck('no_'+key,'Öneriyi kapat: '+label))],
+ settings:()=>[...manualR.map(([k,t])=>ftext(k,t+' · belge veya karar referansı',{full:true})),num('extraLangR','Varsa ek kurumun dil alt sınırı'),fselect('activePhaseId','Aktif aşama',options('phases').slice(1)),ftext('brand','Yan menü alt başlığı'),ftext('langExams','Dil sınavları · virgülle ayır'),num('netGoal','Kişisel ALES toplam net hedefi'),ftext('rankFactors','Yazar sırası katsayıları (ör. 1,0.8,0.6)'),num('correspondingFactor','Sorumlu yazar katsayısı'),num('bookCap','Kitap puanı üst sınırı (boş = yok)'),num('eventCap','Bilimsel toplantı puanı üst sınırı (boş = yok)'),...src(),farea('aiProfile','Yapay zekâya tanıtımın (alanın, deneyimin, zorlandığın konular)'),farea('degreeNote','Mezuniyet yayın şartı notu'),fcheck('noDesk','Yapay zekâ sohbetini kapat (yalnız kayıt asistanı)'),fcheck('noDaily','Doğal dil kayıtlarını kapat'),fcheck('remember','Sohbeti bu site hesabında sakla (son 30 mesaj)'),...rules.map(([key,label])=>fcheck('no_'+key,'Öneriyi kapat: '+label))],
  milestones:()=>[fdate('actualDate','Gerçekleşen tarih'),fdate('officialDeadline','Resmi son tarih'),ftext('condition','Koşul'),...src(),fselect('dependsOn','Önceki adım',options('milestones')),num('minGapDays','Asgari gün farkı'),num('estimatedDays','Kalan çalışma günü'),fcheck('defense','Savunma adımı'),fcheck('needPaper','Mezuniyet makalesine bağlı')],
  publications:()=>[ ...poolFields(),fselect('requirementId','Bağlı koşul',options('requirements')),fcheck('correspondingAuthor','Sorumlu yazarım'),fcheck('degree','Mezuniyet yayını adayı'),fdate('submittedAt','Gönderim'),fdate('lastResponseAt','Son yanıt'),fdate('deadline','Son tarih'),ftext('deadlineTitle','Teslim türü'),farea('alternatives','Alternatif dergiler · satır başına bir ad')],
  tasks:()=>[fselect('milestoneId','Doktora adımı',options('milestones'))],
@@ -439,7 +462,7 @@ function derive(s,d){
  const rows=s.sessions.filter(x=>x.date>=weekStart&&x.date<=addDays(weekStart,6)&&x.date<=d);
  const score=k=>s.examResults.filter(x=>(k==='ALES'?x.exam===k:c.langExams.split(',').map(a=>a.trim()).includes(x.exam))&&x.kind==='Resmi sonuç'&&x.valid&&(!x.date||x.date<=d)&&(!x.validUntil||x.validUntil>=d)&&Number.isFinite(x.score)).sort((a,b)=>b.score-a.score)[0];
  const pubs=s.publications.filter(x=>x.eligible&&(!x.phaseId||x.phaseId===phase.id));
- const points=(mode,articles)=>pubs.filter(x=>(!articles||x.type==='Makale')&&(mode==='all'||pubDone(x)&&(mode==='published'||x.verified))).reduce((n,x)=>n+pubScore(x,c),0)+(articles?0:s.extraPoints.filter(x=>(!x.phaseId||x.phaseId===phase.id)&&(mode==='all'||x.verified)).reduce((n,x)=>n+x.points,0));
+ const points=(mode,articles)=>pubs.filter(x=>(!articles||x.type==='Makale')&&(mode==='all'||pubDone(x)&&(mode==='published'||x.verified))).map(x=>[x.type,pubScore(x,c)]).concat(articles?[]:s.extraPoints.filter(x=>(!x.phaseId||x.phaseId===phase.id)&&(mode==='all'||x.verified)).map(x=>[x.type,x.points])).reduce((a,[t,n])=>{const g={'Kitap bölümü':0,Bildiri:1,Etkinlik:1}[t]??2;a[g]+=n;return a},[0,0,0]).reduce((n,x,i)=>n+Math.min(x,[c.bookCap,c.eventCap][i]||Infinity),0);
  const values={alesGoal:score('ALES')?.score,languageGoal:score('Dil')?.score,totalGoal:points('verified'),articleGoal:points('verified',true)};
  const requirements=s.requirements.filter(x=>x.phaseId===phase.id).map(x=>({...x,value:x.key==='count'?s.publications.filter(p=>p.requirementId===x.id&&pubDone(p)&&p.verified).length:x.key?values[x.key]:x.actual,goal:x.targetValue??c[x.key]}));
  return {phase,requirements,weeklyIndividualMinutes:minSum(rows.filter(x=>x.mode!=='Canlı ders')),weeklyCourseMinutes:minSum(rows.filter(x=>x.mode==='Canlı ders')),graduation:projectGraduation(s,d),score,points}
@@ -1581,7 +1604,7 @@ function notesPage(){return heading('Karar defteri','Notlar & fikirler','Danış
 
 function planCheck(){let ss=weeklySessions(startWeek(today())),gaps=Object.entries(plan(startWeek(today()))).map(([k,v])=>[k,Math.max(0,v-minSum(ss.filter(s=>s.area===k))/60)]).sort((a,b)=>b[1]-a[1]);let upcoming=nearTasks().slice(0,3);return 'Kayıtlara dayalı plan kontrolü ('+dateFmt(today())+')\n\nBu hafta '+hours(minSum(ss))+' çalışma kaydın var; hedef '+fmt(state.settings.weeklyHours)+' saat. '+(gaps[0]&&gaps[0][1]>0?'En büyük kalan süre: '+gaps[0][0]+' '+fmt(gaps[0][1])+' saat.':'Planlanan saatler tamamlanmış.')+'\n\nÖncelikli görevler:\n'+(upcoming.length?upcoming.map((t,i)=>(i+1)+'. '+t.title+' ('+deadlineText(t.due)+')').join('\n'):'Yakın tarihli aktive görev yok.')+'\n\nMakale puanı: yayımlanan tahmini '+articleScore('published')+'/'+state.settings.articleGoal+'; koşullu projeksiyon '+articleScore('all')+'. Yayımlanmamış ve teyit edilmemiş puanlar kesin değildir.\nAtıf ayrı ve son öncelik.'}
 function assistantPage(){return heading('Akademik strateji','Kariyer danışmanı','Saatlerini ve hedeflerini incele, çalışmalarını kaydet veya yapay zekâya danış.')+dailyBox()+'<section class="card"><h2>Plan kontrolü</h2><p class="note">'+h(planCheck())+'</p></section>'}
-function settingsPage(){const st=state.settings;return heading('Çalışma alanı','Ayarlar & yedek','Kariyer hedeflerini ve çalışma kapasiteni güncelle, kayıtlarını dışa aktar.',btn('Ayarları düzenle','edit:settings','edit','primary'))+'<div class="grid split"><section class="card">'+cardHead('Kişisel hedefler','Tüm paneller bu hedefleri kullanır.')+'<div class="checklist">'+[['Ad',st.name],['Kadro',st.target],['Alternatif',st.alternatives],['Haftalık bireysel çalışma',st.weeklyHours+' saat'],['Canlı kurs (ayrıca)',st.courseHours+' saat'],['ALES',st.alesGoal],['YÖKDİL',st.languageGoal],['Makale puanı',st.articleGoal],['Toplam puan',st.totalGoal],['Atıf / h-indeksi',st.citations+' / '+st.hIndex],['Savunma hedefi',dateFmt(st.graduation)]].map(([k,v])=>'<div class="taskrow"><span class="muted grow">'+h(k)+'</span><b style="text-align:right">'+h(v)+'</b></div>').join('')+'</div></section><div class="grid"><section class="card">'+cardHead('Veri yönetimi','Yalnız senin hesabın · Supabase')+'<p class="sub">Farklı cihazlarda aynı hesabınla açtığında kayıtlarını kullanabilirsin. JSON yedeği bütün görev, yayın, süre ve notlarını içerir.</p><div class="line-actions section">'+btn('JSON yedek indir','export','download','primary')+btn('Yedekten içe aktar','import','file')+btn('Yenile','reload','refresh')+btn('Çıkış yap','signOut')+'</div><input type="file" accept="application/json,.json" id="importFile" hidden></section><section class="card">'+cardHead('Odak ilkeleri','Güncellenebilir')+'<p class="note">'+h(st.notes)+'</p></section></div></div>'}
+function settingsPage(){const st=state.settings;return heading('Çalışma alanı','Ayarlar & yedek','Kariyer hedeflerini ve çalışma kapasiteni güncelle, kayıtlarını dışa aktar.',btn('Ayarları düzenle','edit:settings','edit','primary'))+'<div class="grid split"><section class="card">'+cardHead('Kişisel hedefler','Tüm paneller bu hedefleri kullanır.')+'<div class="checklist">'+[['Ad',st.name],['Kadro',st.target],['Alternatif',st.alternatives],['Haftalık bireysel çalışma',st.weeklyHours+' saat'],['Canlı kurs (ayrıca)',st.courseHours+' saat'],['ALES',st.alesGoal],['YÖKDİL',st.languageGoal],['Makale puanı',st.articleGoal],['Toplam puan',st.totalGoal],['Atıf / h-indeksi',st.citations+' / '+st.hIndex],['Savunma hedefi',dateFmt(st.graduation)]].map(([k,v])=>'<div class="taskrow"><span class="muted grow">'+h(k)+'</span><b style="text-align:right">'+h(v)+'</b></div>').join('')+'</div></section><div class="grid"><section class="card">'+cardHead('Veri yönetimi','Yalnız senin hesabın · Supabase')+'<p class="sub">Farklı cihazlarda aynı hesabınla açtığında kayıtlarını kullanabilirsin. JSON yedeği bütün görev, yayın, süre ve notlarını içerir. Ekleme dosyası yalnız yeni kayıtları ekler; yedek dosyası hepsinin yerine geçer.</p><div class="line-actions section">'+btn('JSON yedek indir','export','download','primary')+btn('Dosyadan ekle / yedeği yükle','import','file')+btn('Yenile','reload','refresh')+btn('Çıkış yap','signOut')+'</div><input type="file" accept="application/json,.json" id="importFile" hidden></section><section class="card">'+cardHead('Odak ilkeleri','Güncellenebilir')+'<p class="note">'+h(st.notes)+'</p></section></div></div>'}
 function selFilter(k,opts,val){return '<select data-filter="'+h(k)+'" aria-label="Filtre">'+opts.map(o=>'<option '+(o===val?'selected':'')+'>'+h(o)+'</option>').join('')+'</select>'}
 function render(){
  if(!['dashboard','motivation'].includes(view))quoteView='';
