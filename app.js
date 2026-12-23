@@ -1030,16 +1030,22 @@ function deskContext(){
  return JSON.stringify({kritikEşik:poolText(),aşama:a.phase.title,koşullar:a.requirements.map(r=>[r.title,r.value,r.goal]),bireyselDakika:a.weeklyIndividualMinutes,dersDakika:a.weeklyCourseMinutes,tarih:today(),hedef:s.target,tez:s.thesisTopic,öncelikler:s.notes,özet:localFacts(),doktora:state.milestones.map(m=>[m.title,m.status,m.date]),sınavlar:state.examDates.map(x=>[x.title,x.date,x.registration,x.status]),yayınlar:state.publications.slice(0,30).map(p=>[p.short||p.title,p.status,p.index,p.rank,p.authors]),görevler:active().slice(0,15).map(t=>[t.title,t.due,t.status])})
 }
 const starterQuestions=['Kritik eşiğim nedir?','Haftamı değerlendir','Bugün neye odaklanayım?','Sınavlara nasıl çalışayım?','Yayınlarımı sırala'];
+// Yanıttaki kalın yazı, başlık ve madde işaretleri biçimlenir. Önce h() ile kaçırılır, yani yanıttan sayfaya kod giremez.
+function answerHTML(t){
+ return h(t).split('\n').map(l=>l.replace(/^\s*#{1,6}\s+(.+)$/,(_,x)=>'<b>'+x.replace(/\*\*/g,'')+'</b>').replace(/^(\s*)[-*]\s+(?=\S)/,'$1• ').replace(/\*\*(\S(?:.*?\S)?)\*\*/g,'<b>$1</b>').replace(/`([^`]+)`/g,'$1')).join('\n')
+}
 function aiLine(){
  const off=state.settings.noDesk;
- const text=off?'Kayıt asistanı':localBusy?'Yanıt hazırlanıyor…':ai.online===null?'Bağlantı kontrol ediliyor…':ai.online?'Yapay zekâ hazır':'Yapay zekâ kapalı · kayıtlar açık';
+ const text=off?'Kayıt asistanı':localBusy?'Yanıt hazırlanıyor…':ai.online===null?'Bağlantı kontrol ediliyor…':ai.online?'Yapay zekâ hazır'+(ai.model?' · son yanıt: '+ai.model:''):'Yapay zekâ kapalı · kayıtlar açık';
  return '<div class="desk assistantConnection"><div class="deskLine"><strong>'+h(text)+'</strong>'+(!off&&!localBusy&&ai.online===false?btn('Yeniden dene','aiCheck','','secondary'):'')+'</div>'+(!off&&ai.online===false?'<small>Serbest sohbet için Mac’in açık olmalı. Görev, süre ve yayın kayıtları her zaman çalışır.</small>':'')+'</div>'
 }
 function localUI(){
- return '<div id="localPanel">'+aiLine()+'<div class="dailyOptions">'+starterQuestions.map((t,i)=>btn(t,'summary'+i,'','secondary')).join('')+'</div><div id="localTalk" aria-live="polite">'+localThread.map(m=>'<div class="message '+(m.role==='user'?'user':'')+'"><small>'+(m.role==='user'?'Sen':m.model?'Yapay zekâ · '+h(m.model):'Kayıtlardan')+'</small>'+h(m.content)+'</div>').join('')+'</div><p id="localNotice" role="status">'+h(localStatus)+'</p><div class="dailyOptions">'+(localBusy?btn('Durdur','localOff','','icon'):'')+(localThread.length?btn('Sohbeti temizle','localClear','','icon'):'')+'</div></div>'
+ return '<div id="localPanel">'+aiLine()+'<div class="dailyOptions">'+starterQuestions.map((t,i)=>btn(t,'summary'+i,'','secondary')).join('')+'</div><div id="localTalk" aria-live="polite">'+localThread.map(m=>'<div class="message '+(m.role==='user'?'user':'')+'"><small>'+(m.role==='user'?'Sen':m.model?'Yapay zekâ · '+h(m.model):'Kayıtlardan')+'</small>'+(m.role==='assistant'?answerHTML(m.content):h(m.content))+'</div>').join('')+'</div><p id="localNotice" role="status">'+h(localStatus)+'</p><div class="dailyOptions">'+(localBusy?btn('Durdur','localOff','','icon'):'')+(localThread.length?btn('Sohbeti temizle','localClear','','icon'):'')+'</div></div>'
 }
 function localPaint(){
- const p=$('#localPanel');if(!p)return;p.outerHTML=localUI();const a=$('#localTalk');a.scrollTop=a.scrollHeight
+ const p=$('#localPanel');if(!p)return;p.outerHTML=localUI();const a=$('#localTalk'),s=a.lastElementChild;a.scrollTop=a.scrollHeight;
+ // Uzun yanıt baştan okunur.
+ if(localThread.at(-1)?.role==='assistant'&&s?.offsetHeight>a.clientHeight)a.scrollTop+=s.getBoundingClientRect().top-a.getBoundingClientRect().top
 }
 function localStop(msg){
  if(localPending&&msg){dailyDraft=localPending;if($('#dailyForm input'))$('#dailyForm input').value=dailyDraft;if(localThread.at(-1)?.role==='user')localThread.pop()}
