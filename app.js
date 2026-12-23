@@ -112,7 +112,7 @@ function deviceName(){
 function healthR(){
  return heading('Çalışma alanı','Sistem sağlığı',deviceName()+' · '+statusR(),btn(testingR?'Kontrol ediliyor…':'Sistemi test et','testR','refresh','primary'))+
  section('Bağlantı raporu',reportR.map(([name,info,pass])=>'<div class="taskrow"><strong class="grow">'+h(name)+'</strong><span class="'+(pass===false?'redR':'')+'">'+h(info)+'</span></div>').join('')||'Bulutu, cihaz belleğini ve yapay zekâ bağlantısını sınar. Akademik kayıtlara dokunmaz.')+
- section('Yapay zekâ','<p>'+(ai.seen?'Bilgisayarın son görüldüğü an: '+h(new Date(ai.seen).toLocaleString('tr-TR')):'Henüz kontrol edilmedi.')+'</p>'+btn('Gerçek yanıtı dene','probeR')+'<p>Soruları Mac’indeki Akademik Rota programı sorar: önce Claude, o yanıt veremezse OmniRoute’taki GPT ve Gemini. Soru ve plan özetin seçilen sağlayıcıya iletilir; yanıt okununca kuyruktan silinir.</p>')+
+ section('Yapay zekâ','<p>'+(ai.seen?'Bilgisayarın son görüldüğü an: '+h(new Date(ai.seen).toLocaleString('tr-TR')):'Henüz kontrol edilmedi.')+'</p>'+btn('Gerçek yanıtı dene','probeR')+'<p>Soruları Mac’indeki ya da Windows bilgisayarındaki Akademik Rota programı sorar: önce Claude, o yanıt veremezse OmniRoute’taki GPT ve Gemini. Soru ve plan özetin seçilen sağlayıcıya iletilir; yanıt okununca kuyruktan silinir.</p>')+
  section('Çevrimdışı çalışma','<p>'+(offlineR?'Bu cihazda açık. '+(deviceReady?'Uygulama önbelleği hazır.':'Açılış denetimi için testi çalıştır.'):'Kapalı. Yalnızca kişisel cihazında aç. Bu tarayıcı profilini açan biri çevrimdışı kopyayı okuyabilir.')+'</p><p>'+h(cacheErrorR)+'</p>'+btn(offlineR?'Cihaz kopyasını kaldır':'Bu cihazda etkinleştir','trustR')+(pendingR?btn('Şimdi eşitle','syncR'):'')+btn('JSON yedeği indir','export')+'<p>Çevrimdışı değişiklikler uygulama açıkken bağlantı gelince gönderilir. Tarayıcı verilerini silmeden önce eşitle.</p>')+
  section('Uygulama olarak kullan',standaloneR()?'<p>Uygulama olarak açık.</p>':btn('Uygulamayı yükle','installR','download','primary')+'<p>Bir kez yükle; sonraki açılışlarda Akademik Rota simgesini kullan.</p>')
 }
@@ -125,7 +125,7 @@ async function diagnoseR(probe){
  try{const k='probe-'+uid();await diskR(k,k);const ok=await diskR(k)===k;await diskR(k,null);item('Cihazda yazma ve okuma',ok?'Başarılı':'Hata',ok)}catch{item('Cihaz belleği','Erişim yok',false)}
  if(offlineR){await startR();const copy=await diskR('current');item('Çevrimdışı açılış',deviceReady&&copy?'Kopya ve önbellek hazır':'Kopya eksik',!!(deviceReady&&copy))}
  if(state.settings.noDesk){item('Yapay zekâ','Ayarlardan kapatılmış');return}
- const on=await aiCheck(true);item('Yapay zekâ bilgisayarı',on?'Açık':'Mac açık değil',on);
+ const on=await aiCheck(true);item('Yapay zekâ bilgisayarı',on?'Açık':'Bilgisayar açık değil',on);
  if(probe&&on)try{const r=await aiChat([{role:'user',content:'Yalnızca ROTA-OK yaz.'}],'{}',AbortSignal.timeout(180000));item('Gerçek yanıt',r.answer.includes('ROTA-OK')?'Başarılı · '+r.model:'Beklenmeyen yanıt',r.answer.includes('ROTA-OK'))}catch(e){item('Gerçek yanıt',e.message,false)}
  }finally{testingR=false;if(view==='health')render()}
 }
@@ -587,6 +587,154 @@ function phaseSummary(){
  return '<div class="line-actions">'+btn(a.phase.title+' · Koşullar','nav:career')+a.requirements.map(x=>chip(x.title+' '+(x.value??'—')+' / '+(x.goal??'—'))).join('')+btn('Takvim','nav:calendar')+'</div>'
 }
 
+// Ana sayfadaki motivasyon sözleri. Derleme: https://ikas.com/tr/blog/ilham-veren-motivasyon-sozleri
+// Yinelenenler çıkarıldı, yazım ve isim hataları düzeltildi. Söyleyen bilgisi derlemeye aittir, ayrıca doğrulanmadı.
+const quoteSource='https://ikas.com/tr/blog/ilham-veren-motivasyon-sozleri';
+const inspiration=[
+ ["Zafer, zafer benimdir diyebilenindir. Başarı ise “başaracağım” diye başlayarak sonunda “başardım” diyenindir.", "Mustafa Kemal Atatürk"],
+ ["Kazanma isteği ve başarıya ulaşma arzusu birleşirse kişisel mükemmelliğin kapısını açar.", "Konfüçyüs"],
+ ["Hiçbir şeyden vazgeçme, çünkü sadece kaybedenler vazgeçer.", "Abraham Lincoln"],
+ ["Başarıya çıkan asansör bozuk. Bekleyerek zaman kaybetmeyin, adım adım merdivenleri çıkmaya başlayın.", "Joe Girard"],
+ ["Fırsatlar durup dururken karşınıza çıkmaz, onları siz yaratırsınız.", "Chris Grosser"],
+ ["Şansa çok inanırım ve ne kadar çok çalıştıysam ona o kadar çok sahip oldum.", "Thomas Jefferson"],
+ ["Bir şeye başlayıp başarısız olmaktan daha kötü tek şey hiçbir şeye başlamamaktır.", "Seth Godin"],
+ ["Sadece sınırlarını aşmanın riskini alanlar ne kadar ileri gidebildiklerini görürler.", "T.S. Eliot"],
+ ["Hayat her ne kadar zor görünse de, yapabileceğimiz ve başarabileceğimiz bir şey mutlaka vardır.", "Stephen Hawking"],
+ ["Bir şeyi başarmak ne kadar zorsa, zaferin tadı o kadar güzeldir.", "Pele"],
+ ["Hiç kimse başarı merdivenine elleri cebinde tırmanmamıştır.", "J. Keith Moorhead"],
+ ["Ne zaman başarılı bir iş görseniz, birisi bir zamanlar mutlaka cesur bir karar almıştır.", "Peter Drucker"],
+ ["Sessizce sıkı çalışın, bırakın başarı sesiniz olsun.", "Frank Ocean"],
+ ["Eğer her şey kontrol altında gibi görünüyorsa, yeterince hızlı gitmiyorsunuzdur.", "Mario Andretti"],
+ ["Başarısız insanlar içerisinde bulundukları duruma göre karar verirler. Başarılı insanlar ise olmak istedikleri yere göre karar verirler.", "Benjamin Hardy"],
+ ["Sadece başarılı bir insan olmaya değil, değerli bir insan olmaya çalışın.", "Albert Einstein"],
+ ["Başarı son değildir, başarısızlık ise ölümcül değildir: Önemli olan ilerlemeye cesaret etmektir.", "Winston Churchill"],
+ ["Başarı, küçük çabaların her gün tekrarlanmasıyla gelir.", "Robert Collier"],
+ ["İmkansız, sadece cesaretini yeterince toplayamayanlar için bir kelimedir.", "Muhammed Ali"],
+ ["Bugün ter dökmeyen, yarın zaferi kutlayamaz.", "Anatole France"],
+ ["Hayallerini gerçeğe dönüştürmenin ilk adımı uyanmaktır.", "J.M. Power"],
+ ["Başarı, en yükseğe sıçrayabilen değil; yere her düştüğünde kalkabilendir.", "Nelson Mandela"],
+ ["Yapabileceğine inanırsan, yol zaten açılır.", "David Schwartz"],
+ ["Başarı, hazır olanlara değil; harekete geçenlere gelir.", "Tony Robbins"],
+ ["Sınırlar, genellikle sadece bizim zihnimizdedir.", "Arnold Schwarzenegger"],
+ ["Her büyük başarı, bir hayalle başlar. O hayale sarıl.", "Eleanor Roosevelt"],
+ ["Zor zamanlar asla kalıcı değildir ama zorluklara direnen insanlar kalıcıdır.", "Robert H. Schuller"],
+ ["Hayatımı sadece ben değiştirebilirim. Kimse benim için bunu yapmaz.", "Carol Burnett"],
+ ["Hiç kimse geriye gidip yeni bir başlangıç yapamaz ama bugün yeni bir son yapıp yeniden başlayabilir.", "Frank M. Robinson"],
+ ["Diğerlerinden daha akıllı olmak zorunda değiliz. Diğerlerinden daha disiplinli olmak zorundayız.", "Warren Buffett"],
+ ["Uyandığınızda; yaşamanın, zevk almanın, düşünmenin ve sevmenin ne kadar büyük bir ayrıcalık olduğunu hatırlayın.", "Marcus Aurelius"],
+ ["Siz kendinize inanın, başkaları da size inanacaktır.", "Goethe"],
+ ["Karanlıktan korkan bir çocuğu kolayca affedebiliriz. Hayatın gerçek trajedisi büyükler ışıktan korktuğunda başlar.", "Platon"],
+ ["Dünyayı değiştirebilen insanlar, buna inanacak kadar deli olanlardır.", "Steve Jobs"],
+ ["Sadece görülmeyeni gören imkansızı başarabilir.", "Frank L. Gaines"],
+ ["Her gün kendini yeniliyorsun. Bazen başarılı olursun, bazen olamazsın, ama önemli olan ortalamadır.", "Satya Nadella"],
+ ["Kısa vadede acımasızca dürüst olun, uzun vade için ise iyimser ve kendinizden emin olun.", "Reed Hastings"],
+ ["Birisi size bir şeyi yapamayacağını söylediğinde, belki de size sadece kendi yapamadıklarını söylüyordur.", "Sheldon Cahoon"],
+ ["Kendinizi sınırlamayın. Çoğu insan yapabileceklerini düşündükleri şeyler konusunda kendilerini sınırlarlar. Sadece zihninizin gidebildiği kadar ileriye gidebilirsiniz. Neye inanırsanız, onu yapabilirsiniz.", "Mary Kay Ash"],
+ ["Zeki insanlar herkesten ve her şeyden öğrenirler. Ortalama insanlar deneyimlerinden öğrenirler. Aptal insanlar ise zaten bütün cevaplara sahiptir.", "Sokrates"],
+ ["Bardağın yarısının dolu mu, boş mu olduğunu tartışan insanlar asıl odaklanmaları gereken noktayı kaçırıyorlar. Bardak doldurulabilir.", "Anonim"],
+ ["Yüzünüzü güneşe çevirin, böylece gölgeler her zaman arkanızda kalacaktır.", "Walt Whitman"],
+ ["Dün zekiydim, bu yüzden dünyayı değiştirmek istedim. Şimdi ise bilgeyim, bu sebeple kendimi değiştiriyorum.", "Rumi"],
+ ["Eğer bir şeyi değiştiremiyorsanız bırakın. Değiştiremediğiniz şeylerin mahkûmu olmayın.", "Tsang Lindsay"],
+ ["Dışarıda olanları her zaman kontrol edemezsiniz. Ama içinizde olanları edebilirsiniz.", "Wayne Dyer"],
+ ["En büyük düşmanınızın iki kulağınızın arasında yaşamadığına emin olun.", "Laird Hamilton"],
+ ["Dünden ders alın, bugün için yaşayın, yarın için umutlu olun.", "Albert Einstein"],
+ ["Hayatta en büyük keşif, bir insanın kendi potansiyelini fark etmesidir.", "Norman Vincent Peale"],
+ ["Kendine liderlik edemeyen biri, başkalarını da yönlendiremez.", "Robin Sharma"],
+ ["Her büyük değişim, küçük bir kararla başlar.", "Tony Robbins"],
+ ["Başarılı insanlar güçlü yönlerine odaklanır, zayıflıkları üzerinde takılı kalmaz.", "Stephen Covey"],
+ ["Başkalarının seni nasıl gördüğü değil, senin kendini nasıl gördüğün hayatını şekillendirir.", "Ed Mylett"],
+ ["Kendini tanımak, tüm bilgeliğin başlangıcıdır.", "Aristoteles"],
+ ["Eğer zorlanmıyorsanız, değişemezsiniz.", "Fred Devito"],
+ ["Bundan bir yıl sonra, bugün başlamış olmayı dileyeceksin.", "Karen Lamb"],
+ ["Aynaya bakın. İşte kendinizi kıyaslamanız gereken tek kişi orada.", "John Assaraf"],
+ ["Sağlam kafa, sağlam vücutta bulunur.", "Mustafa Kemal Atatürk"],
+ ["Spor yapmak kraldır. Beslenme ise kraliçedir. İkisini bir araya koyarsanız ise bir krallığınız olur.", "Jack LaLanne"],
+ ["Disiplin, hedefler ve başarılar arasındaki köprüdür.", "Jim Rohn"],
+ ["Bugün hissettiğin acı, yarın hissettiğin güç olacak.", "Arnold Schwarzenegger"],
+ ["Şampiyon, ayağa kalkamayacak gibi hissettiği zaman, ayağa kalkan kişidir.", "Samuel Johnson"],
+ ["Kan, ter ve saygı. İlk ikisini verir, üçüncüsünü kazanırsınız.", "Dwayne Johnson"],
+ ["Kaslarınız ve zihniniz birlikte çalışmalı. Birisi olmadan diğeri hiçbir işe yaramaz.", "Lee Haney"],
+ ["Antrenmanın her dakikasından nefret ettim, ama durmadan şunu düşündüm “Pes etme. Şimdi acı çek ve hayatının geri kalanını şampiyon olarak yaşa.”", "Muhammed Ali"],
+ ["Spor yaparken savaştığınız direnç ve hayat için mücadele ederken savaştığınız direnç güçlü bir karakteri inşa eden yapı taşlarıdır.", "Arnold Schwarzenegger"],
+ ["Gerçek antrenman, durmak istediğiniz zaman başlar.", "Ronnie Coleman"],
+ ["Altın madalyalar her gün spor salonunda sarf edilen terden, kandan, göz yaşından ve efordan oluşurlar.", "Gabby Douglas"],
+ ["Yeteneğin seni zirveye taşıyabilir ama orada kalmanı sağlayan karakterindir.", "John Wooden"],
+ ["Yorgun olduğunda değil, işin bittiğinde dur.", "David Goggins"],
+ ["Bugün acı çekmek, yarın daha iyi olmak içindir.", "Lionel Messi"],
+ ["Başarı, küçük bir şeyin doğru şekilde tekrar tekrar yapılmasıdır.", "Serena Williams"],
+ ["Zihniniz sizi ya sınırlandırır ya da özgürleştirir.", "Michael Jordan"],
+ ["Benden yetenekli olabilirler ama kimse benden daha çok çalışamaz.", "Usain Bolt"],
+ ["Kazanmak bir alışkanlıktır; ne yazık ki kaybetmek de öyle.", "Vince Lombardi"],
+ ["Başarı için gizli bir formül yok. Bu; ter, azim ve kararlılıkla ilgili.", "Simone Biles"],
+ ["Asla pes etmeyin. Bugünün acısı, yarının zaferidir.", "Nadia Comaneci"],
+ ["Her antrenman sizi, hayal ettiğiniz kişiye bir adım daha yaklaştırır.", "Cristiano Ronaldo"],
+ ["Rakibim kim olursa olsun, ben her zaman en iyisi olmak için çalışırım.", "Kobe Bryant"],
+ ["Ben yetenekli doğmadım. Yetenekli olmak için her gün çalıştım.", "Kevin Durant"],
+ ["Zor zamanlar, güçlü insanlar yaratır.", "Conor McGregor"],
+ ["Acı geçicidir. Pes edersen, sonsuza kadar kalır.", "Lance Armstrong"],
+ ["Hiçbir şey için hazır olmazsınız. Sadece başlarsınız.", "Venus Williams"],
+ ["İmkânsız diye bir şey yok. Bu sadece büyük olasılıkların daha uzun sürdüğünü gösterir.", "André Agassi"],
+ ["Hayal ettiğim hayatı kazanmak için her gün savaşıyorum.", "Rafael Nadal"],
+ ["Güçlü olan, en çok kazanan değil; her düşüşten sonra ayağa kalkandır.", "Megan Rapinoe"],
+ ["Antrenmanlar acı verebilir ama zafer her şeyi unutturur.", "Tyson Fury"],
+ ["Zafere giden yol; disiplin, özveri ve tekrar tekrar çalışmaktan geçer.", "Novak Djokovic"],
+ ["Oturduğumuz sürece korkular yaratırız. Harekete geçtiğimizde ise korkularımızın üstesinden geliriz.", "Dr. Henry Link"],
+ ["Senin almaya cesaret edemediğin riskleri alanlar, senin yaşamak istediğin hayatı yaşarlar.", "Sokrates"],
+ ["Bir gün kalkacaksınız ve hep hayal ettiğiniz şeyleri yapmaya vakit kalmamış olacak. Şimdi harekete geçmenin tam zamanı.", "Paulo Coelho"],
+ ["Yapmadığım şeyler yüzünden pişmanlık duymaktansa, yaptığım şeyler yüzünden pişmanlık duymayı tercih ederim.", "Lucille Ball"],
+ ["Sadece düşünerek bir tarlayı biçemezsiniz. Başlamak istiyorsanız, başlamanız lazım.", "Gordon B. Hinckley"],
+ ["Kurallara uyarak yürümeyi öğrenemezsin. Yaparak ve düşünerek öğrenirsin.", "Richard Branson"],
+ ["Düşünmeden bir gün bile geçiremediğiniz bir şeyden asla vazgeçmeyin.", "Winston Churchill"],
+ ["Unutma, her şampiyon bir zamanlar pes etmeyi reddeden bir yarışmacıydı.", "Sylvester Stallone"],
+ ["Aynı bölümü tekrar tekrar okumaya devam edersen hayatının bir sonraki bölümüne başlayamazsın.", "Anonim"],
+ ["Başlamanın yolu, konuşmayı bırakıp yapmaya başlamaktır.", "Walt Disney"],
+ ["Bin kilometrelik bir yolculuk tek bir adımla başlar.", "Laozi"],
+ ["Öne geçmenin sırrı, başlamaktır.", "Mark Twain"],
+ ["Ağaç dikmek için en iyi zaman 20 yıl öncesiydi. İkinci en iyi zaman ise şimdi.", "Çin Atasözü"],
+ ["Bütün merdivenleri görmek zorunda değilsiniz. Yapmanız gereken tek şey ilk adımı atmak.", "Martin Luther King Jr."],
+ ["Başlamak için mükemmel olmak zorunda değilsiniz, ama mükemmel olmak için önce başlamalısınız.", "Zig Ziglar"],
+ ["Bugün içinde bulunduğunuz mücadele, yarın ihtiyacınız olan gücü geliştiriyor.", "Robert Tew"],
+ ["Çatışman ne kadar zorsa, zaferin de o kadar şereflidir!", "Thomas Paine"],
+ ["Yüzüstü yere serilseniz bile, hâlâ ileriye doğru hareket ediyorsunuzdur!", "Victor Kiam"],
+ ["Tanrıdan kolay bir hayat dilemeyin: zor olana dayanabilecek güç dileyin.", "Bruce Lee"],
+ ["Bir gün geçmişe baktığınızda en güzel yıllarınızın mücadele ile geçen yıllar olduğunu göreceksiniz.", "Sigmund Freud"],
+ ["Girmeye korktuğun mağara, umduğun hazineyi saklıyor olabilir.", "Joseph Campbell"],
+ ["Mağlubiyete uğrayınca ümitsizliğe kapılma, her başarısızlıkta bir zafer arzusu yatar.", "Germain Martin"],
+ ["Yüzleşmediğimiz korkularımız sınırlarımızı oluşturur.", "Amy Elizabeth"],
+ ["Zorluklarla karşılaşmak istemeyenler, felaketlere layıktır.", "Lucius Annaeus Seneca"],
+ ["Dünya herkesi kırar ve bazıları kırılan yerlerinden güçlenir.", "Ernest Hemingway"],
+ ["Acı sizi değiştirebilir ancak bu değişim kötü olmak zorunda değildir. Acıyı alın ve bilgeliğe dönüştürün.", "Dalai Lama"],
+ ["Eğer insanlar ne kadar ileri gidebileceğinizi sorguluyorsa, onları duyamayacağınız kadar ileriye gidin.", "Michele Ruiz"],
+ ["İnsanları güçlendiren şey, zor günlerdir.", "Aly Raisman"],
+ ["Zorluklarınızı sınırlamayın. Sınırlarınızı zorlayın.", "Anonim"],
+ ["Yenilmek geçici bir durumdur. Pes etmek ise onu kalıcı yapar.", "Marilyn Vos Savant"],
+ ["Bazen karanlık bir yerdeyken gömüldüğünüzü düşünürsünüz. Ama aslında ekilmişsinizdir.", "Christine Caine"],
+ ["Vaktinde bana “hayır” diyen herkese minnettarım. Onlar sayesinde kendi işimi kendim yapabiliyorum.", "Wayne Dyer"],
+ ["Pes etmeyi düşündüğünüzde, hâlâ haksız çıkarmanız gereken insanlar olduğunu hatırlayın.", "Anonim"],
+ ["En büyük makam, en büyük hak çalışanlara ait olacaktır.", "Mustafa Kemal Atatürk"],
+ ["Başarı, öğrenmeye olan bağlılığın bir ürünüdür. Her gün biraz daha öğren.", "Carol Dweck"],
+ ["Ne kadar çok öğrenirsen, o kadar çok yer gezmiş gibi olursun.", "Dr. Seuss"],
+ ["Disiplin, öğrenmenin köprüsüdür. Bilgiyi alışkanlığa dönüştürür.", "Jim Rohn"],
+ ["Zeki insan öğrenmeyi bırakmaz; sadece nasıl öğrendiğini geliştirir.", "Robert Greene"],
+ ["Zorluklar öğrenmenin ham maddesidir. Her zor konu seni daha zeki kılar.", "Angela Duckworth"],
+ ["Her gün bir şey öğrenmeden geçen gün, boşa geçirilmiş bir gündür.", "Dalai Lama"],
+ ["Yalnızca bilgiyi isteyenler değil, onu arayanlar gerçekten öğrenir.", "Paulo Freire"],
+ ["İrade gücü, bilgiyle birleştiğinde sınırlar ortadan kalkar.", "Maria Montessori"],
+ ["Büyük işler, küçük şeyleri iyi yapanlar tarafından başarılır.", "James Clear"],
+ ["Her gün tutarlılık ile tekrarlanan küçük disiplinler, zaman içinde büyük başarıların oluşmasını sağlar.", "John C. Maxwell"],
+ ["Bilginin efendisi olmak için çalışmanın uşağı olmak şarttır.", "Balzac"],
+ ["Çalışmak bizi üç beladan kurtarır: Can sıkıntısı, kötü alışkanlıklar ve yoksulluk.", "Voltaire"],
+ ["İnsanoğlu için en kutsal ibadet; çalışmak, doğruluk ve insan sevgisidir.", "Hacı Bektaş-i Veli"],
+ ["10 bin tekmeyi bir kez çalışandan korkmam, bir tekmeyi 10 bin kez çalışandan korkarım.", "Bruce Lee"],
+ ["Çalışma olmadan yetenek hiçbir şeydir.", "Cristiano Ronaldo"],
+ ["Basit bir adamın elinden geleni yapmaya çalışması, zeki bir adamın tembelliğinden iyidir.", "Baltasar Gracián"],
+ ["Daima yukarıya bak, bilmediğin şeyleri öğren ve her gün yükselmeye çalış.", "Louis Pasteur"],
+ ["İnsanlar, benim ustalığımı elde etmek için ne kadar sıkı çalıştığımı bilseler, o kadar da hayret edilecek bir şey olmadığını anlarlardı.", "Michelangelo"],
+ ["Zamanlama, azim ve 10 yıl boyunca aralıksız çalışmak, sizi bir gecede başarılı olmuşsunuz gibi gösterir.", "Biz Stone"],
+ ["Eğitim geleceğin pasaportudur, çünkü yarın, bugün hazırlananlara aittir.", "Malcolm X"],
+ ["Dünyayı değiştirmek için kullanabileceğin en güçlü silah eğitimdir.", "Nelson Mandela"]
+];
+
 function dayPlan(d=today()){
  const required=[],suggest=[],finished=[],fixed=[];
  for(const t of state.tasks){
@@ -642,25 +790,22 @@ document.addEventListener('click',e=>{
 let focusDate;queueMicrotask(()=>{focusDate=today()});
 setInterval(()=>{if(today()!==focusDate&&!saving&&!$('#dialog').open&&!document.activeElement.matches('input,textarea,select')){focusDate=today();week=startWeek(focusDate);if(['dashboard','motivation'].includes(view))render()}},30000);
 
-const inspiration=[
- ['Unutma, mücadele şimdi; Olimpiyat şimdi başlıyor ve ertelenemez.','Epiktetos','El Kitabı',false,'https://classics.mit.edu/Epictetus/epicench.html'],
- ['Sabah kalkmak istemediğinde şunu düşün: İnsana düşen işi yapmak için kalkıyorum.','Marcus Aurelius','Kendime Düşünceler, V.1',false,'https://www.gutenberg.org/files/55317/old/55317-h/55317-h.htm'],
- ['Öyleyse kalkalım ve işe koyulalım.','Henry Wadsworth Longfellow','A Psalm of Life',false,'https://www.poetryfoundation.org/poems/44644/a-psalm-of-life'],
- ['Bugünün işine sarıl; yarına daha az bağımlı olursun.','Seneca','Ahlak Mektupları, I',false,'https://en.wikisource.org/wiki/Page:Ad_Lucilium_epistulae_morales,_volume_1.djvu/27'],
- ['Hiçbir şeye muhtaç değiliz, yalnız tek bir şeye çok ihtiyacımız vardır; çalışkan olmak.','Mustafa Kemal Atatürk','Söylev ve Demeçler II',true,'https://atam.gov.tr/wp-content/uploads/2024/03/Ataturkun-Soylev-ve-Demecleri-C2.pdf#page=153'],
- ['Bu yolu ne ben ne de bir başkası senin yerine yürüyebilir. Onu kendin yürümelisin.','Walt Whitman','Song of Myself, 46',false,'https://www.poetryfoundation.org/poems/45477/song-of-myself-1892-version'],
- ['Kaybedilen zaman bir daha bulunmaz.','Benjamin Franklin','The Way to Wealth',false,'https://www.gutenberg.org/files/43855/old/43855-h/43855-h.htm'],
- ['Çabalamak, aramak, bulmak ve boyun eğmemek.','Alfred Tennyson','Ulysses',false,'https://www.poetryfoundation.org/poems/45392/ulysses'],
- ['İyi yapmak, iyi söylemekten üstündür.','Benjamin Franklin','Poor Richard’s Almanack',false,'https://www.gutenberg.org/files/36151/36151-h/36151-h.htm'],
- ['Harekete geç, içinde yaşadığın şu anda harekete geç!','Henry Wadsworth Longfellow','A Psalm of Life',false,'https://www.poetryfoundation.org/poems/44644/a-psalm-of-life'],
- ['Kusur, sevgili Brutus, yıldızlarımızda değil, kendimizde.','William Shakespeare','Julius Caesar, I.2',false,'https://www.folger.edu/explore/shakespeares-works/julius-caesar/read/1/2/'],
- ['Övgü, gerçekten arenada olan kişiye aittir.','Theodore Roosevelt','Citizenship in a Republic',false,'https://www.presidency.ucsb.edu/documents/address-the-sorbonne-paris-france-citizenship-republic']
-];
-function quoteCard(compact=false){
- const idx=((diff(today(),'2026-12-21')%inspiration.length)+inspiration.length)%inspiration.length;
- const [quote,author,work,tr,source]=inspiration[idx];
- return '<section class="hero reading '+(compact?'dayQuote':'')+'"><div><div class="eyebrow">'+ico('spark')+' Günün motivasyonu · '+h(dateFmt(today()))+'</div><blockquote>“'+h(quote)+'”</blockquote><div class="quoteBy"><strong>'+h(author)+'</strong> · <cite>'+h(work)+'</cite>'+(tr?'':' · Türkçe çeviri')+' · <a href="'+h(source)+'" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">Kaynak</a></div></div></section>'
+// Söz, ana sayfa ya da Motivasyonum her açıldığında değişir; kayıt yaparken ve sayfa kendini yenilerken aynı kalır.
+// Hangi sözlerin göründüğü bu cihazda tutulur: hepsi görünmeden hiçbiri yinelenmez.
+let quoteNo=-1,quoteView='';
+function nextQuote(){
+ let seen=[];try{seen=JSON.parse(localStorage.getItem('rota-sozler')||'[]').filter(n=>Number.isInteger(n)&&n>=0&&n<inspiration.length)}catch{}
+ if(new Set(seen).size>=inspiration.length)seen=seen.slice(-1);
+ const left=inspiration.map((_,n)=>n).filter(n=>!seen.includes(n)&&n!==quoteNo);
+ quoteNo=left[Math.floor(Math.random()*left.length)];
+ try{localStorage.setItem('rota-sozler',JSON.stringify([...seen,quoteNo]))}catch{}
 }
+function quoteCard(compact=false){
+ if(quoteNo<0||quoteView!==view){nextQuote();quoteView=view}
+ const [quote,author]=inspiration[quoteNo];
+ return '<section class="hero reading '+(compact?'dayQuote':'')+'"><div><div class="eyebrow">'+ico('spark')+' Motivasyon</div><blockquote>“'+h(quote)+'”</blockquote><div class="quoteBy"><strong>'+h(author)+'</strong> · <a href="'+h(quoteSource)+'" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">Kaynak</a></div></div></section>'
+}
+document.addEventListener('visibilitychange',()=>{const card=$('.hero.reading');if(document.hidden||!state||!card)return;nextQuote();card.outerHTML=quoteCard(view==='dashboard')});
 
 // The model proposes constrained mutations. Only the workspace applies them.
 let actionClarification=null,actionRevision=null;
@@ -1037,7 +1182,7 @@ function answerHTML(t){
 function aiLine(){
  const off=state.settings.noDesk;
  const text=off?'Kayıt asistanı':localBusy?'Yanıt hazırlanıyor…':ai.online===null?'Bağlantı kontrol ediliyor…':ai.online?'Yapay zekâ hazır'+(ai.model?' · son yanıt: '+ai.model:''):'Yapay zekâ kapalı · kayıtlar açık';
- return '<div class="desk assistantConnection"><div class="deskLine"><strong>'+h(text)+'</strong>'+(!off&&!localBusy&&ai.online===false?btn('Yeniden dene','aiCheck','','secondary'):'')+'</div>'+(!off&&ai.online===false?'<small>Serbest sohbet için Mac’in açık olmalı. Görev, süre ve yayın kayıtları her zaman çalışır.</small>':'')+'</div>'
+ return '<div class="desk assistantConnection"><div class="deskLine"><strong>'+h(text)+'</strong>'+(!off&&!localBusy&&ai.online===false?btn('Yeniden dene','aiCheck','','secondary'):'')+'</div>'+(!off&&ai.online===false?'<small>Serbest sohbet için Mac’in ya da Windows bilgisayarın açık olmalı. Görev, süre ve yayın kayıtları her zaman çalışır.</small>':'')+'</div>'
 }
 function localUI(){
  return '<div id="localPanel">'+aiLine()+'<div class="dailyOptions">'+starterQuestions.map((t,i)=>btn(t,'summary'+i,'','secondary')).join('')+'</div><div id="localTalk" aria-live="polite">'+localThread.map(m=>'<div class="message '+(m.role==='user'?'user':'')+'"><small>'+(m.role==='user'?'Sen':m.model?'Yapay zekâ · '+h(m.model):'Kayıtlardan')+'</small>'+(m.role==='assistant'?answerHTML(m.content):h(m.content))+'</div>').join('')+'</div><p id="localNotice" role="status">'+h(localStatus)+'</p><div class="dailyOptions">'+(localBusy?btn('Durdur','localOff','','icon'):'')+(localThread.length?btn('Sohbeti temizle','localClear','','icon'):'')+'</div></div>'
@@ -1132,7 +1277,7 @@ async function localAsk(raw,act=''){
  const ready=await aiCheck(true);
  if(ctrl.signal.aborted)return;
  if(ready)return askCloud(ctrl);
- aiAbort=null;recordFallback('Mac’in kapalı görünüyor; yanıt kayıtlarından hazırlandı.')
+ aiAbort=null;recordFallback('Bilgisayarların kapalı görünüyor; yanıt kayıtlarından hazırlandı.')
 }
 async function aiTick(){
  if(!state||state.settings.noDesk||document.hidden||localBusy||!onlineR()||!$('#localPanel'))return;
@@ -1439,6 +1584,7 @@ function assistantPage(){return heading('Akademik strateji','Kariyer danışman�
 function settingsPage(){const st=state.settings;return heading('Çalışma alanı','Ayarlar & yedek','Kariyer hedeflerini ve çalışma kapasiteni güncelle, kayıtlarını dışa aktar.',btn('Ayarları düzenle','edit:settings','edit','primary'))+'<div class="grid split"><section class="card">'+cardHead('Kişisel hedefler','Tüm paneller bu hedefleri kullanır.')+'<div class="checklist">'+[['Ad',st.name],['Kadro',st.target],['Alternatif',st.alternatives],['Haftalık bireysel çalışma',st.weeklyHours+' saat'],['Canlı kurs (ayrıca)',st.courseHours+' saat'],['ALES',st.alesGoal],['YÖKDİL',st.languageGoal],['Makale puanı',st.articleGoal],['Toplam puan',st.totalGoal],['Atıf / h-indeksi',st.citations+' / '+st.hIndex],['Savunma hedefi',dateFmt(st.graduation)]].map(([k,v])=>'<div class="taskrow"><span class="muted grow">'+h(k)+'</span><b style="text-align:right">'+h(v)+'</b></div>').join('')+'</div></section><div class="grid"><section class="card">'+cardHead('Veri yönetimi','Yalnız senin hesabın · Supabase')+'<p class="sub">Farklı cihazlarda aynı hesabınla açtığında kayıtlarını kullanabilirsin. JSON yedeği bütün görev, yayın, süre ve notlarını içerir.</p><div class="line-actions section">'+btn('JSON yedek indir','export','download','primary')+btn('Yedekten içe aktar','import','file')+btn('Yenile','reload','refresh')+btn('Çıkış yap','signOut')+'</div><input type="file" accept="application/json,.json" id="importFile" hidden></section><section class="card">'+cardHead('Odak ilkeleri','Güncellenebilir')+'<p class="note">'+h(st.notes)+'</p></section></div></div>'}
 function selFilter(k,opts,val){return '<select data-filter="'+h(k)+'" aria-label="Filtre">'+opts.map(o=>'<option '+(o===val?'selected':'')+'>'+h(o)+'</option>').join('')+'</select>'}
 function render(){
+ if(!['dashboard','motivation'].includes(view))quoteView='';
  if(!state)return;const title=nav.find(x=>x[0]===view)?.[1]||'Genel bakış';
  let content=({threshold:poolView,health:healthR,calendar:calendarPage,career:careerView,dossier:()=>careerView(true),dashboard,motivation,goals:goalsPage,tasks:tasksPage,doctorate:doctoratePage,publications:publicationsPage,exams:examsPage,study:studyPage,review:reviewPage,notes:notesPage,assistant:assistantPage,settings:settingsPage}[view]||dashboard)();
  if(view==='settings')content+=settingsExtra();
