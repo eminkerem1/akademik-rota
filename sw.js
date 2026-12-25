@@ -1,6 +1,6 @@
 // Yalnız uygulama kabuğu saklanır. Kayıtlar ve Supabase istekleri buradan geçmez.
 // Kabuk, ortak önbellek alanında değil kendi veritabanında durur; aynı adresteki başka uygulamalar onu silemez, bu da onlarınkine dokunmaz.
-const version='4b667fd199',files=["./","app.js","supabase.js","rota.webmanifest","icon.png","small.png","apple-touch-icon.png","favicon.ico","brand.svg"];
+const version='c85894fd93',files=["./","app.js","supabase.js","rota.webmanifest","icon.png","small.png","apple-touch-icon.png","favicon.ico","brand.svg"];
 let opened;
 const db=()=>opened||=new Promise((ok,no)=>{const r=indexedDB.open('rota-kabuk',1);r.onupgradeneeded=()=>r.result.createObjectStore('dosya');r.onerror=()=>{opened=null;no(r.error)};r.onsuccess=()=>{r.result.onversionchange=()=>{r.result.close();opened=null};ok(r.result)}});
 const run=async(mode,f)=>{const t=(await db()).transaction('dosya',mode);return new Promise((ok,no)=>{const r=f(t.objectStore('dosya'));t.oncomplete=()=>ok(r?.result);t.onerror=t.onabort=()=>no(t.error)})};

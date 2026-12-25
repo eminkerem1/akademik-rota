@@ -353,7 +353,7 @@ function setupExtras(){
  add('journals','Dergi',()=>[ftext('index','İndeks'),num('typicalReviewDays','Ortalama karar günü'),num('printing','Kabulden yayıma gün'),...src()]);
  add('attachments','Kanıt',()=>[ftext('url','Belge URL',{t:'url',required:true,full:true}),fselect('type','Tür',['Kabul yazısı','Sonuç belgesi','DOI','İndeks kanıtı','Danışman onayı','Diğer'])]);
  const extra={
- settings:()=>[...manualR.map(([k,t])=>ftext(k,t+' · belge veya karar referansı',{full:true})),num('extraLangR','Varsa ek kurumun dil alt sınırı'),fselect('activePhaseId','Aktif aşama',options('phases').slice(1)),ftext('brand','Yan menü alt başlığı'),ftext('langExams','Dil sınavları · virgülle ayır'),num('netGoal','Kişisel ALES toplam net hedefi'),ftext('rankFactors','Yazar sırası katsayıları (ör. 1,0.8,0.6)'),num('correspondingFactor','Sorumlu yazar katsayısı'),num('bookCap','Kitap puanı üst sınırı (boş = yok)'),num('eventCap','Bilimsel toplantı puanı üst sınırı (boş = yok)'),...src(),farea('aiProfile','Yapay zekâya tanıtımın (alanın, deneyimin, zorlandığın konular)'),farea('degreeNote','Mezuniyet yayın şartı notu'),fcheck('noDesk','Yapay zekâ sohbetini kapat (yalnız kayıt asistanı)'),fcheck('noDaily','Doğal dil kayıtlarını kapat'),fcheck('remember','Sohbeti bu site hesabında sakla (son 30 mesaj)'),...rules.map(([key,label])=>fcheck('no_'+key,'Öneriyi kapat: '+label))],
+ settings:()=>[...manualR.map(([k,t])=>ftext(k,t+' · belge veya karar referansı',{full:true})),num('extraLangR','Varsa ek kurumun dil alt sınırı'),fselect('activePhaseId','Aktif aşama',options('phases').slice(1)),ftext('brand','Yan menü alt başlığı'),ftext('langExams','Dil sınavları · virgülle ayır'),num('netGoal','Kişisel ALES toplam net hedefi'),ftext('rankFactors','Yazar sırası katsayıları (ör. 1,0.8,0.6)'),num('correspondingFactor','Sorumlu yazar katsayısı'),num('bookCap','Kitap puanı üst sınırı (boş = yok)'),num('eventCap','Bilimsel toplantı puanı üst sınırı (boş = yok)'),...src(),farea('aiProfile','Yapay zekâya tanıtımın (alanın, deneyimin, zorlandığın konular)'),farea('degreeNote','Mezuniyet yayın şartı notu'),fcheck('noDesk','Yapay zekâ sohbetini kapat (yalnız kayıt asistanı)'),fcheck('noDaily','Doğal dil kayıtlarını kapat'),fcheck('askFirst','Danışman kaydetmeden önce bana sorsun'),fcheck('remember','Sohbeti bu site hesabında sakla (son 30 mesaj)'),...rules.map(([key,label])=>fcheck('no_'+key,'Öneriyi kapat: '+label))],
  milestones:()=>[fdate('actualDate','Gerçekleşen tarih'),fdate('officialDeadline','Resmi son tarih'),ftext('condition','Koşul'),...src(),fselect('dependsOn','Önceki adım',options('milestones')),num('minGapDays','Asgari gün farkı'),num('estimatedDays','Kalan çalışma günü'),fcheck('defense','Savunma adımı'),fcheck('needPaper','Mezuniyet makalesine bağlı')],
  publications:()=>[ ...poolFields(),fselect('requirementId','Bağlı koşul',options('requirements')),fcheck('correspondingAuthor','Sorumlu yazarım'),fcheck('degree','Mezuniyet yayını adayı'),fdate('submittedAt','Gönderim'),fdate('lastResponseAt','Son yanıt'),fdate('deadline','Son tarih'),ftext('deadlineTitle','Teslim türü'),farea('alternatives','Alternatif dergiler · satır başına bir ad')],
  tasks:()=>[fselect('milestoneId','Doktora adımı',options('milestones'))],
@@ -897,7 +897,7 @@ function actionContext(raw=currentAction){
  const pick=(rows,map,n)=>[...rows].sort((a,b)=>score(b)-score(a)).slice(0,n).map(map);
  return JSON.stringify({today:today(),tasks:pick(s.tasks,({id,title,due,status,area})=>({id,title:title.slice(0,160),due,status,area}),20),events:pick(s.events,({id,title,date,endDate,weekdays,startTime,endTime})=>({id,title:title.slice(0,160),date,endDate,weekdays,startTime,endTime}),16),publications:pick(s.publications,({id,title,short,status})=>({id,title:(short||title).slice(0,160),status}),12)}).slice(0,9000);
 }
-const actionSpec='Türler ve alanlar: add_task(title,due,area,priority); update_task(id,title,due,status,area,priority,detail); remove_task(id); add_event(title,date,type,startTime,endTime,notes); update_event(id,title,date,type,startTime,endTime,notes); remove_event(id); add_note(title,body); publication_status(id,status). Her işlemde "kind" alanı tür adı. Tarihler YYYY-MM-DD; görev due boş olabilir, etkinlik date zorunlu. Alanlar: Doktora, Yayın, Yabancı dil, ALES, Akademik profil, Diğer. Görev durumları: Yapılacak, Devam ediyor, Beklemede, Tamamlandı. Etkinlik türleri: Kurs, Toplantı, Danışman, Kongre, Kişisel, Diğer. Birden çok istek varsa tümünü yaz. Takvime ekle = add_event. Kaldırma açıkça istenmişse doğru mevcut id ile remove_task/remove_event. Belirsizlikte {"actions":[],"question":"tek net soru"}; tarih veya id uydurma. Düzenlemede yalnızca istenen alanlar. Tekrarlı etkinlik serisinin tamamı silinmeden önce kapsamı netleştir. Puan/ayar değiştirme.';
+const actionSpec='Türler ve alanlar: add_task(title,due,area,priority); update_task(id,title,due,status,area,priority,detail); remove_task(id); add_event(title,date,type,startTime,endTime,notes); update_event(id,title,date,type,startTime,endTime,notes); remove_event(id); add_note(title,body); publication_status(id,status). Her işlemde "kind" alanı tür adı. priority sayıdır: 1 yüksek, 2 orta, 3 düşük. Saat SS:DD. Tarihler YYYY-MM-DD; görev due boş olabilir, etkinlik date zorunlu. Alanlar: Doktora, Yayın, Yabancı dil, ALES, Akademik profil, Diğer. Görev durumları: Yapılacak, Devam ediyor, Beklemede, Tamamlandı. Etkinlik türleri: Kurs, Toplantı, Danışman, Kongre, Kişisel, Diğer. Birden çok istek varsa tümünü yaz. Takvime ekle = add_event. Kaldırma açıkça istenmişse doğru mevcut id ile remove_task/remove_event. Belirsizlikte {"actions":[],"question":"tek net soru"}; tarih veya id uydurma. Düzenlemede yalnızca istenen alanlar. Tekrarlı etkinlik serisinin tamamı silinmeden önce kapsamı netleştir. Puan/ayar değiştirme.';
 // Önceki mesajlar yalnız "bunları ekle" gibi göndermeleri anlamak için verilir.
 const talkText=rows=>rows.map(m=>(m.role==='user'?'KULLANICI'+(m.at?' ('+m.at+')':''):'DANIŞMAN')+': '+String(m.content).slice(0,1500)).join('\n').slice(-24000);
 function actionPrompt(raw,prior=[]){
@@ -906,8 +906,37 @@ function actionPrompt(raw,prior=[]){
 // Sohbetten kayıt çıkarma: yazılanların hepsine bir kerede bakar.
 const COLLECT='Sohbetten kayıt çıkar';
 const collectPrompt=rows=>'Aşağıdaki konuşmada KULLANICI satırlarını baştan sona oku. Yapılacak iş, randevu, son tarih, karar, tamamlanan iş ve yayın gelişmelerinden kayıtlarda olmayanları çıkar; danışmanın önerilerini kullanıcı kabul etmedikçe ekleme. "Yarın" gibi günleri mesajın yanındaki tarihe göre hesapla. Kesin olmayan tarihi boş bırak, tarihsiz bilgiyi add_note yap. Kaldırma önerme, soru sorma, en çok 20 işlem yaz. Yeni bir şey yoksa {"actions":[]}. Sadece JSON üret: {"actions":[...]}. '+actionSpec+'\n\nKONUŞMA:\n'+talkText(rows);
-// Sıradan sohbet yanıtının sonuna eklenen öneri satırı.
-const recordRule='Kullanıcının son mesajında yapılacak bir iş, randevu, son tarih, karar, tamamlanan iş ya da yayın gelişmesi varsa yanıtını yazdıktan sonra en sona tek satırda KAYIT: {"actions":[...]} ekle. Bu satırı kullanıcı görmez; uygulama kaydı onayına sunar, o yüzden yanıtında kaydettim deme. Mesaj yalnız soru, görüş ya da sohbetse KAYIT satırı yazma. Kayıtlarda zaten olanı yeniden ekleme, kaldırma önerme, tarih uydurma. '+actionSpec;
+// Sıradan sohbet yanıtının sonuna eklenen kayıt satırı.
+const recordRule='Kullanıcının son mesajında yapılacak bir iş, randevu, son tarih, öncelik, karar, tamamlanan iş ya da yayın gelişmesi varsa yanıtını yazdıktan sonra en sona tek satırda KAYIT: {"actions":[...]} ekle. Bu satırı kullanıcı görmez; uygulama kaydı yapar ve sonucu yanıtının altında kendisi gösterir. Yanıtında kaydettim, hazırladım ya da Kaydet’e bas deme. İş kayıtlarda varsa yenisini ekleme, id ile update_task kullan; "bugün" işi için due alanına bugünü yaz. Mesaj yalnız soru, görüş ya da sohbetse KAYIT satırı yazma. Kaldırma önerme, tarih uydurma. '+actionSpec;
+// Yanıtta kayıt satırı yoksa ya da okunamadıysa yalnız kayıt için bir kez daha sorulur.
+const recordPrompt=(raw,prior)=>'Kullanıcının SON MESAJINI kayda çevir. Önceki konuşma yalnız bağlamdır, oradan kayıt çıkarma. İş kayıtlarda varsa id ile update_task kullan. Kayda geçecek bir şey yoksa {"actions":[]}. Kaldırma önerme, soru sorma. Sadece JSON üret: {"actions":[...]}. '+actionSpec+(prior.length?'\n\nÖNCEKİ KONUŞMA:\n'+talkText(prior):'')+'\n\nSON MESAJ:\n'+raw;
+const asksOnly=raw=>!actionIntent(raw)&&(raw.includes('?')||/\b(?:mi|mu)(?:yim|sin|yiz)?[.! ]*$|^(?:peki |sence )?(?:neden|niye|nasil|hangi|ne zaman|nerede|kac)\b/.test(actionText(raw)));
+const soundsLikeRecord=raw=>{const q=actionText(raw);return !asksOnly(raw)&&(!!actionDate(raw,today())||/\b(?:oncelik\w*|gerek\w*|lazim|toplanti\w*|randevu\w*|gorusme\w*|basvur\w*|son (?:gun|tarih)\w*|teslim\w*|haftaya|bu hafta|pazartesi|sali|carsamba|persembe|cuma|cumartesi|pazar|unutma\w*|yapacagim|yazacagim|gonderecegim|gonderdim|attim|yolladim|bitirdim|tamamladim|karar verdim|kabul (?:edildi|aldi)|yayimlandi)\b/.test(q))};
+const claimsRecord=t=>/kaydet.?e bas|haz[ıi]rlad[ıi]m|kaydettim|kaydediyorum|kaydedildi|ekledim|güncelledim/i.test(t);
+// Yapay zekânın yazım farkları (ör. "Yüksek", "14.00", 08.01.2027) uygulamanın biçimine çevrilir; anlamı değiştirilmez.
+function tidyAction(a,raw=''){
+ if(!a||typeof a!=='object'||Array.isArray(a))return a;
+ const kinds=['add_task','update_task','remove_task','add_event','update_event','remove_event','add_note','publication_status'];
+ let x={...a};for(const k of ['patch','fields','data','changes'])if(x[k]&&typeof x[k]==='object'){x={...x[k],...x};delete x[k]}
+ if(!kinds.includes(x.kind)){const k=[x.action,x.op,x.type].find(v=>kinds.includes(v));if(k){if(x.type===k)delete x.type;x.kind=k}}
+ for(const k in x)if(x[k]===null)delete x[k];
+ const like=(list,v)=>list.find(y=>actionText(y)===actionText(v)),day=v=>{
+  v=String(v).trim();if(!v||validDate(v))return v;
+  const t=v.slice(0,10);return /^\d{4}-\d\d-\d\dT/.test(v)&&validDate(t)?t:actionDate(v,today())||v};
+ const hour=v=>{const m=/^(\d{1,2})(?:[.:](\d{2}))?(?::\d\d)?$/.exec(String(v).trim());return m?m[1].padStart(2,'0')+':'+(m[2]||'00'):v};
+ if(x.priority!==undefined){const p=actionText(x.priority);x.priority=/^(1|yuksek|high|acil|oncelikli)/.test(p)?1:/^(3|dusuk|low)/.test(p)?3:/^(2|orta|normal|medium)/.test(p)?2:x.priority}
+ if(x.area!==undefined)x.area=like(areas,x.area)||(x.kind==='add_task'?'Diğer':x.area);
+ if(x.status!==undefined)x.status=like(x.kind==='publication_status'?pubStatuses:taskStatuses,x.status)||x.status;
+ for(const k of ['due','date'])if(x[k]!==undefined)x[k]=day(x[k]);
+ for(const k of ['startTime','endTime'])if(x[k])x[k]=hour(x[k]);
+ if(/_event$/.test(x.kind)&&x.type!==undefined)x.type=like(['Kişisel','Kurs','Toplantı','Danışman','Kongre','Diğer'],x.type)||'Diğer';
+ // Numarası yanlış yazılmış düzenleme, adı birebir aynı tek kayda bağlanır. Kaldırmada bu yapılmaz.
+ const rows={update_task:state.tasks.filter(t=>!isDone(t)),update_event:state.events,publication_status:state.publications}[x.kind];
+ if(rows&&!rows.some(t=>t.id===x.id)&&!state.tasks.some(t=>x.kind==='update_task'&&t.id===x.id)){const hit=rows.filter(t=>x.title&&[t.title,t.short].some(n=>n&&actionText(n)===actionText(x.title)));if(hit.length===1)x.id=hit[0].id}
+ // Aynı adlı açık görev varsa ikincisi açılmaz, var olan güncellenir.
+ if(x.kind==='add_task'){const hit=state.tasks.filter(t=>!isDone(t)&&actionText(t.title)===actionText(x.title));if(x.title&&hit.length){x={kind:'update_task',id:hit[0].id,...(x.due?{due:x.due}:{}),...(x.priority===1?{priority:1}:{}),...(x.detail&&!hit[0].detail?{detail:x.detail}:{}),...(x.status?{status:x.status}:{})};if(hit[0].status==='Beklemede'&&x.due&&!x.status)x.status='Yapılacak'}}
+ return x
+}
 function splitRecords(answer){
  const t=String(answer||''),m=/(?:^|\n)[ \t>*`]*KAYIT[ \t*]*:[\s*`]*(?:json\s*)?\{/.exec(t);
  if(!m)return {text:t,actions:null};
@@ -917,16 +946,16 @@ function splitRecords(answer){
  return {text:[t.slice(0,m.index).replace(/\n?```(?:json)?\s*$/,'').trim(),rest].filter(Boolean).join('\n\n'),actions,bad}
 }
 const opKey=o=>o.kind==='assistant_add'?[o.collection,actionText(o.rec.title),o.rec.due||o.rec.date||'',o.rec.startTime||''].join('|'):o.kind==='sessions'?['s',o.rec.area,o.rec.date,o.rec.minutes,o.rec.detail].join('|'):'id|'+o.id;
-// Her öneri tek başına denetlenir: biri geçersizse ötekiler kaybolmaz.
+// Her öneri tek başına denetlenir: biri geçersizse ötekiler kaybolmaz; atılanın nedeni döner.
 function looseOps(actions,raw){
- const ops=[],seen=new Set((preview?.ops||[]).map(opKey));
+ const ops=[],seen=new Set((preview?.ops||[]).map(opKey)),why=[];let same=0;
  for(const a of actions.slice(0,20))try{
-  if(/^remove/.test(a?.kind))continue;
-  const [op]=validatedActionPlan({actions:[a]},state,today(),raw).ops,key=opKey(op);
-  if(seen.has(key)||op.kind==='assistant_add'&&op.collection==='notes'&&state.notes.some(n=>actionText(n.title)===actionText(op.rec.title)))continue;
+  const x=tidyAction(a,raw);if(/^remove/.test(x?.kind))continue;
+  const [op]=validatedActionPlan({actions:[x]},state,today(),raw).ops,key=opKey(op);
+  if(seen.has(key)||op.kind==='assistant_add'&&op.collection==='notes'&&state.notes.some(n=>actionText(n.title)===actionText(op.rec.title))){same++;continue}
   seen.add(key);ops.push(op)
- }catch{}
- return ops
+ }catch(e){if(/zaten/.test(e.message))same++;else why.push(e.message)}
+ return {ops,why,same}
 }
 // Bekleyen önizleme varsa yenisi ona eklenir; aynı kayıt için son istek geçerlidir.
 function addPreview(p,raw){
@@ -1011,13 +1040,16 @@ function parseActionAnswer(answer){
  const t=String(answer||'');
  return JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));
 }
-function offerAction(result,raw,extra={}){
+async function offerAction(result,raw,extra={}){
  try{
  if(actionRevision!==null&&actionRevision!==revision)throw Error('Yanıt hazırlanırken kayıtlar değişti. İsteğini yeniden gönder.');
+ if(Array.isArray(result?.actions))result={...result,actions:result.actions.map(a=>tidyAction(a,raw))};
  const p=validatedActionPlan(result,state,today(),raw);
  if(p.question){actionClarification=isDateQuestion(p.messages[0])?raw:null;return finishReply(p.messages[0],{...extra,...(actionClarification?{clarifyDateFor:raw}:{})})}
- actionClarification=null;addPreview(p,raw);
- localThread.push({role:'assistant',content:'İstediğin değişikliği hazırladım. Henüz kaydedilmedi: sohbetin altındaki kutuda Kaydet’e bas.',...extra});localPending='';currentAction='';localBusy=false;localStatus='';render();localPaint();
+ actionClarification=null;
+ if(autoSaves(p.ops))return await replySaved('',p.ops,raw,extra,p.messages);
+ addPreview(p,raw);
+ localThread.push({role:'assistant',content:'İstediğin değişikliği hazırladım. Henüz kaydedilmedi: sohbetin altındaki kutuda '+(p.ops.some(o=>o.kind==='assistant_remove')?'“Değişiklikleri kaydet ve kaldır”':'Kaydet')+' düğmesine bas.',...extra});localPending='';currentAction='';localBusy=false;localStatus='';render();localPaint();
  }catch(e){finishReply('Herhangi bir kayıt değişmedi. '+(e instanceof SyntaxError?'Model geçerli bir işlem önerisi üretmedi. İsteği daha açık yaz.':e.message),extra)}
 }
 const isDateQuestion=q=>/hangi gun|hangi tarih|tarihi hangi|tarih nedir|tarih ne zaman|tarihi yaz|tarihini yaz|ne zaman (?:olacak|yapilacak)/i.test(actionText(q));
@@ -1242,8 +1274,12 @@ function aiLine(){
  const text=off?'Kayıt asistanı':localBusy?'Yanıt hazırlanıyor…':ai.online===null?'Bağlantı kontrol ediliyor…':ai.online?'Yapay zekâ hazır'+(ai.model?' · son yanıt: '+ai.model:''):'Yapay zekâ kapalı · kayıtlar açık';
  return '<div class="desk assistantConnection"><div class="deskLine"><strong>'+h(text)+'</strong>'+(!off&&!localBusy&&ai.online===false?btn('Yeniden dene','aiCheck','','secondary'):'')+'</div>'+(!off&&ai.online===false?'<small>Serbest sohbet için Mac’in ya da Windows bilgisayarın açık olmalı. Görev, süre ve yayın kayıtları her zaman çalışır.</small>':'')+'</div>'
 }
+function savedUI(m){
+ if(!m.saved?.length)return '';
+ return '<div class="savedNote"><b>'+(m.undone?'Geri alındı':'✓ Kaydedildi')+'</b><ul>'+m.saved.map(x=>'<li>'+h(x)+'</li>').join('')+'</ul>'+(m.undone||!m.batch?'':btn('Geri al','undoSaved:'+m.batch,'','secondary'))+'</div>'
+}
 function localUI(){
- return '<div id="localPanel">'+aiLine()+'<div class="dailyOptions">'+starterQuestions.map((t,i)=>btn(t,'summary'+i,'','secondary')).join('')+'</div><div id="localTalk" aria-live="polite">'+localThread.map(m=>'<div class="message '+(m.role==='user'?'user':'')+'"><small>'+(m.role==='user'?'Sen':m.model?'Yapay zekâ · '+h(m.model):'Kayıtlardan')+'</small>'+(m.role==='assistant'?answerHTML(m.content):h(m.content))+'</div>').join('')+'</div><p id="localNotice" role="status">'+h(localStatus)+'</p><div class="dailyOptions">'+(localBusy?btn('Durdur','localOff','','icon'):'')+(!localBusy&&!state.settings.noDesk&&localThread.some(m=>m.role==='user')?btn(COLLECT,'localCollect','check','secondary'):'')+(localThread.length?btn('Sohbeti temizle','localClear','','icon'):'')+'</div></div>'
+ return '<div id="localPanel">'+aiLine()+'<div class="dailyOptions">'+starterQuestions.map((t,i)=>btn(t,'summary'+i,'','secondary')).join('')+'</div><div id="localTalk" aria-live="polite">'+localThread.map(m=>'<div class="message '+(m.role==='user'?'user':'')+'"><small>'+(m.role==='user'?'Sen':m.model?'Yapay zekâ · '+h(m.model):'Kayıtlardan')+'</small>'+(m.role==='assistant'?answerHTML(m.content)+savedUI(m):h(m.content))+'</div>').join('')+'</div><p id="localNotice" role="status">'+h(localStatus)+'</p><div class="dailyOptions">'+(localBusy?btn('Durdur','localOff','','icon'):'')+(!localBusy&&!state.settings.noDesk&&localThread.some(m=>m.role==='user')?btn(COLLECT,'localCollect','check','secondary'):'')+(localThread.length?btn('Sohbeti temizle','localClear','','icon'):'')+'</div></div>'
 }
 function localPaint(){
  const p=$('#localPanel');if(!p)return;p.outerHTML=localUI();talkScroll()
@@ -1316,20 +1352,44 @@ async function askCloud(ctrl){
  if(ctrl.signal.aborted)return;
  if(action){
   let result;try{result=parseActionAnswer(answer)}catch{return finishReply('Yapay zekâ geçerli bir işlem önerisi üretmedi. Kayıt değiştirilmedi; isteği daha açık yaz.',{model})}
-  if(collect)return offerLoose('',result.actions,action,model);
-  return offerAction(result,action,{model})
+  if(collect)return offerLoose('',looseOps(Array.isArray(result.actions)?result.actions:[],action),action,model);
+  return await offerAction(result,action,{model})
  }
- const {text,actions,bad}=splitRecords(answer);
- offerLoose(text,actions||[],localPending,model,bad)
+ await offerRecords(answer,localPending,model,prior.slice(-6),ctrl)
  }catch(e){if(!ctrl.signal.aborted)recordFallback(e.message)}
  finally{if(aiAbort===ctrl)aiAbort=null}
 }
-// Yanıtı yazar; içinden çıkan kayıtları onay kutusuna ekler. Hiçbir şey kendiliğinden kaydedilmez.
-function offerLoose(text,actions,raw,model,bad=false){
- const ops=looseOps(Array.isArray(actions)?actions:[],raw),had=!!preview;
+// Kaldırma ve seçim gerektirenler dışında kayıtlar sormadan yapılır; Ayarlar'dan "önce sor" seçilebilir.
+const autoSaves=ops=>ops.length>0&&!state.settings.askFirst&&!saveError&&!ops.some(o=>o.kind==='assistant_remove');
+// Yanıtı yazar, kayıtları yapar ve ne kaydedildiğini yanıtın altında Geri al düğmesiyle gösterir.
+async function replySaved(text,ops,raw,extra={},messages=[]){
+ localStatus='Kaydediliyor…';
+ let r;try{r=await saveOps(ops,raw)}catch(e){r={error:'Kaydedilemedi: '+e.message}}
+ const not=[text||(r.ok?'Tamam.':''),...messages].filter(Boolean).join('\n');
+ finishReply(r.ok?not:(not+'\n'+r.error).trim(),{...extra,...(r.ok?{saved:r.lines,batch:r.batch}:{})},r.ok&&pendingR?'Cihazına kaydedildi, çevrimiçi olunca eşitlenecek.':'');
+ render();localPaint()
+}
+// Kayıt satırı eksikse, okunamıyorsa ya da geçersizse yalnız kayıt için bir kez daha sorar.
+async function secondLook(raw,prior,ctrl){
+ localStatus='Kaydı hazırlanıyor…';localPaint();
+ try{const {answer}=await aiChat([{role:'user',content:recordPrompt(raw,prior)}],actionContext(raw),ctrl.signal);const a=parseActionAnswer(answer).actions;return Array.isArray(a)?a:null}catch{return null}
+}
+async function offerRecords(answer,raw,model,prior,ctrl){
+ let {text,actions,bad}=splitRecords(answer),r=looseOps(actions||[],raw);
+ if(!r.ops.length&&(bad||r.why.length||!actions?.length&&(claimsRecord(text)||soundsLikeRecord(raw)))&&!r.same){
+  const again=await secondLook(raw,prior,ctrl);if(ctrl.signal.aborted)return;
+  if(again)r=looseOps(again,raw);else r.why.push('okunamadı')
+ }
+ if(r.ops.length&&autoSaves(r.ops)&&!asksOnly(raw))return replySaved(text,r.ops,raw,{model});
+ offerLoose(text,r,raw,model,claimsRecord(text))
+}
+// Onay kutusu: soru sorarken çıkan öneriler, sohbet taraması ve "önce sor" seçiliyken.
+function offerLoose(text,r,raw,model,claimed=false){
+ const {ops,why,same}=r,had=!!preview;
  if(ops.length)addPreview({ops,pending:[],messages:[]},raw);
  const ready=ops.length+' kayıt hazır, henüz kaydedilmedi. Aşağıdaki kutuda Kaydet’e bas.';
- finishReply(text||(ops.length?ready:'Sohbette kayda geçecek yeni bir şey bulamadım. Eksik gördüğünü “… ekle” diye yazabilirsin.'),{model},ops.length?(text?ready:''):bad?'Bu mesajın kayıt önerisi okunamadı. “'+COLLECT+'” düğmesini dene.':'');
+ const none=same?'Bu zaten kayıtlı; yeni bir şey eklenmedi.':why.length||claimed?'Bu mesajdan kayıt oluşmadı. “… ekle” diye yazarsan eklerim.':'';
+ finishReply(text||(ops.length?ready:same?none:'Sohbette kayda geçecek yeni bir şey bulamadım. Eksik gördüğünü “… ekle” diye yazabilirsin.'),{model},ops.length?(text?ready:''):text?none:'');
  if(ops.length||had){render();localPaint()}
 }
 async function localAsk(raw,act=''){
@@ -1361,6 +1421,10 @@ document.addEventListener('click',e=>{
  if(a==='aiCheck')aiCheck(true).then(localPaint);
  if(a==='localOff')localStop('Durduruldu.');
  if(a==='localClear'){actionClarification=null;if(localBusy)localStop('');localThread=[];localStatus='';rememberTalk();localPaint()}
+ if(a.startsWith('undoSaved:')){
+  if(localBusy||saving||saveError)return notify('Önce kayıt durumunu kontrol et.');
+  const b=a.slice(10),old=state;undoBatch(b);if(state!==old){for(const m of localThread)if(m.batch===b)m.undone=true;rememberTalk();localPaint()}
+ }
  if(a==='localCollect'&&!localBusy)localAsk(COLLECT,COLLECT);
  if(/^summary\d$/.test(a))localAsk(starterQuestions[Number(a.slice(-1))])
 });
@@ -1475,6 +1539,16 @@ function undoDaily(s,log){
  }
  log.undo=[];log.pending=[];log.lines=['Bu mesajdaki işlemler geri alındı.'];return true
 }
+// Kayıtları hemen yapar. Sürüm geçmişine tek işlem olarak girer, tek düğmeyle geri alınır.
+async function saveOps(ops,raw){
+ if(saving)await saveChain;
+ if(saveError)return {error:'Kaydedilemedi: önceki kayıt tamamlanamadı, kayıt durumunu kontrol et.'};
+ const last=state.daily.at(-1);
+ if(last?.text===raw&&Date.now()-last.at<60000&&ops.every(o=>o.kind==='sessions'))return {error:'Bu mesajı az önce kaydettim, ikinci kez eklemedim.'};
+ const log={text:raw,id:uid(),at:Date.now(),pending:[],lines:[],undo:[],batch:uid()},next=structuredClone(state);
+ applyDaily(next,ops,log);delete log.undo;next.daily.push(log);next.daily=next.daily.slice(-30);check(next);state=next;
+ return await save('Mesaj')?{ok:true,lines:log.lines,batch:log.batch}:{error:'Kaydedilemedi: kayıt durumunu kontrol et.'}
+}
 let dailyBusy=false,dailyDraft='';
 function dailyBox(){
  if(state.settings.noDaily&&state.settings.noDesk)return '';
@@ -1485,7 +1559,7 @@ function dailyBox(){
  '<div aria-live="polite">'+(last?show(last):'')+(ask?'<strong>'+h(ask.label)+'</strong><div class="dailyOptions">'+ask.options.map((o,i)=>btn(o.label,'pick:'+i,'','secondary')).join('')+btn('Bu adımı atla','skip')+'</div>':'')+
  (last?.batch?btn('Geri al','undo-day','','icon'):'')+'</div>'+
  localUI()+previewUI()+'<form id="dailyForm"><input aria-label="Mesaj" maxlength="800" required autocomplete="off" value="'+h(dailyDraft)+'" placeholder="Bugün neye odaklanmalıyım?"><button class="btn primary" '+(dailyBusy?'disabled':'')+'>'+ico('send')+' Gönder</button></form>'+
- '<small>Yazdığın iş, randevu ve gelişmeler için kayıt hazırlanır; Kaydet’e basınca eklenir. Örnek: Cuma 14.00’te danışmanımla toplantım var. '+(state.settings.remember?'Son 30 mesaj hesabına kaydedilir.':'Sohbet geçmişi bu sekmede kalır.')+'</small></section>'
+ '<small>'+(state.settings.askFirst?'Yazdığın iş, randevu ve gelişmeler için kayıt hazırlanır; Kaydet’e basınca eklenir.':'Yazdığın iş, randevu ve gelişmeler kendiliğinden kaydedilir; yanıtın altından geri alabilirsin.')+' Örnek: Cuma 14.00’te danışmanımla toplantım var. '+(state.settings.remember?'Son 30 mesaj hesabına kaydedilir.':'Sohbet geçmişi bu sekmede kalır.')+'</small></section>'
 }
 function previewUI(){
  if(!preview)return '';
@@ -1498,7 +1572,12 @@ async function dailyAction(cmd,i,raw){
  if(cmd==='undo-day')return undoBatch(state.daily.at(-1).batch);
  if(cmd==='cancelDay'){preview=null;render();return}
  if(cmd==='new'){
- addPreview(parseDaily(raw,state,today()),raw);render();return
+ const p=parseDaily(raw,state,today());
+ if(!preview&&!p.pending.length&&autoSaves(p.ops)){
+ dailyDraft='';const box=$('#dailyForm input');if(box)box.value='';
+ localThread.push({role:'user',content:raw,at:today()});localBusy=true;localPaint();return replySaved('',p.ops,raw,{coach:true},p.messages)
+ }
+ addPreview(p,raw);render();return
  }
  if(!preview)return;
  if(cmd==='dropOp'){preview.ops.splice(i,1);if(!preview.ops.length&&!preview.pending.length)preview=null;render();return}
