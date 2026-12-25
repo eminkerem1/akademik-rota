@@ -145,8 +145,8 @@ document.addEventListener('click',async e=>{
 })
 
 const campusR=[
- ['Gazi · Sağlık Bilimleri','A2 • Planlama ölçütü','https://webupload.gazi.edu.tr/upload/1/2026/1/2/2e7fa523-5a67-4dd1-8eff-9733e76ea6db-gazi-universitesi-akademik-yukseltilme-ve-atanma-olcutleri-yonergesi-web-02012026.pdf#page=11','İlk isim doktora tezi makalesi (1a–d) veya iki tez dışı özgün araştırma (1a–c). Ayrıca en az bir tez dışı eser. Puan kontrolü ayrı: 1–4 ve 6a için 150, toplam 200.'],
- ['Gazi · Sosyal Bilimler','A3 • Spor Yöneticiliği','https://webupload.gazi.edu.tr/upload/1/2026/1/2/2e7fa523-5a67-4dd1-8eff-9733e76ea6db-gazi-universitesi-akademik-yukseltilme-ve-atanma-olcutleri-yonergesi-web-02012026.pdf#page=13','Spor Yöneticiliği ABD, alan tablosunun ** dipnotunda açıkça geçiyor. 1a–d ilk isim doktora makalesi veya iki tez dışı 1a–d; ikinci yolda bir yayın yerine uygun kitap çalışması kullanılabilir. 120 makale / 180 toplam.'],
+ ['Gazi · Sağlık Bilimleri','A2','https://webupload.gazi.edu.tr/upload/1/2026/1/2/2e7fa523-5a67-4dd1-8eff-9733e76ea6db-gazi-universitesi-akademik-yukseltilme-ve-atanma-olcutleri-yonergesi-web-02012026.pdf#page=11','İlk isim doktora tezi makalesi (1a–d) veya iki tez dışı özgün araştırma (1a–c). Ayrıca en az bir tez dışı eser. Puan kontrolü ayrı: 1–4 ve 6a için 150, toplam 200.'],
+ ['Gazi · Sosyal Bilimler','A3 • Spor Yöneticiliği','https://webupload.gazi.edu.tr/upload/1/2026/1/2/2e7fa523-5a67-4dd1-8eff-9733e76ea6db-gazi-universitesi-akademik-yukseltilme-ve-atanma-olcutleri-yonergesi-web-02012026.pdf#page=13','Spor Yöneticiliği ABD, alan tablosunun ** dipnotunda açıkça geçiyor. 1a–d ilk isim doktora makalesi veya iki tez dışı 1a–d; ikinci yolda bir yayın yerine uygun kitap çalışması kullanılabilir. Makale puanı 120 (1–5, 6a–b, 7a–b, 8a–b; en az biri tez dışı), toplam 180.'],
  ['Düzce · Spor Bilimleri','Madde 10 • Ek 4','https://cdn.duzce.edu.tr/File/GetFile/41c2ecfe-d0c1-4c61-b7f1-1d4cf99f7f68#page=23','Dil 55, deneme dersi ve toplam 30. Üç satırda başlıca yazar veya tez danışmanıyla yayın aranır. Planlama için farklı eserler seçilir; aynı eserin tekrar kullanımı teyit edilmeli.'],
  ['Bolu · Spor Bilimleri','Madde 7.3 ve 9 • Güncelliği teyit et','https://pdb.ibu.edu.tr/Files/ckFiles/pdb-ibu-edu-tr/Birimler/Yabanc%C4%B1/akademikyukseltilmeatamayonergesi_8669337.pdf#page=3','Erişilen metinde sosyal bilimler: ilk atama 80, en az yarısı A kategorisi. Güncel ilanı ve yönerge sürümünü ayrıca doğrula.']
 ];
@@ -161,36 +161,45 @@ function assignR(lists){
  }return false}
  lists.forEach((_,i)=>claim(i,new Set()));const result=lists.map(()=>null);for(const v of taken.values())result[v.i]=v.p;return result
 }
+// Kadro alanı Ayarlar'dan seçilir. Kurallar: Gazi yönergesi 02.01.2026, Dr. Öğr. Üyesi ilk atama (A3 s. 13, A2 s. 11).
+const cadreRules={
+ A3:{name:'Gazi A3 · Sosyal Bilimler',own:/^1[a-d]$/,other:/^1[a-d]$/,bookOk:true,cats:/^([1-5]|1[a-d]|6[ab]|7[ab]|8[ab])$/,catText:'1–5, 6a–b, 7a–b, 8a–b',articles:120,total:180},
+ A2:{name:'Gazi A2 · Sağlık Bilimleri',own:/^1[a-d]$/,other:/^1[a-c]$/,bookOk:false,cats:/^([1-4]|1[a-d]|6a)$/,catText:'1–4 ve 6a',articles:150,total:200}
+};
+const cadreR=s=>cadreRules[s.settings.cadreR]||cadreRules.A3;
 function thresholdR(s,d){
- const all=s.publications.filter(p=>p.status==='Yayımlandı'&&p.verified&&s.attachments.some(a=>a.kind==='publications'&&a.recordId===p.id));
- const papers=all.filter(p=>p.type==='Makale'),orig=papers.filter(p=>/^1[a-d]$/.test(p.gaziCat)),thesis=orig.find(p=>p.originR==='Doktora tezi'&&p.rank===1),other=orig.filter(p=>p.originR==='Tez dışı'),abc=other.filter(p=>p.gaziCat!=='1d');
- const lead=papers.filter(p=>p.rank===1||p.leadR||p.advisorR);
- const sets=[['1.1e','1.2','1.3'],['1.1a','1.1b','1.1c','1.1d','1.1e'],['1.2','1.3','1.4']];
- const match=assignR(sets.map(g=>lead.filter(x=>g.includes(x.duzceCat))));
- const lang=derive(s,d).score('Dil'),score=lang?.score,goal=Math.max(60,55,s.settings.extraLangR||0);
- const external=papers.find(p=>p.originR==='Tez dışı'&&/^(1[a-d]|[234]|6a)$/.test(p.gaziCat));
- const book=all.find(p=>p.type!=='Makale'&&p.gaziCat==='Kitap 1a/b/g/h');
+ const k=cadreR(s),all=s.publications.filter(p=>p.status==='Yayımlandı'&&p.verified&&s.attachments.some(a=>a.kind==='publications'&&a.recordId===p.id));
+ const papers=all.filter(p=>p.type==='Makale'),thesis=papers.find(p=>k.own.test(p.gaziCat)&&p.originR==='Doktora tezi'&&p.rank===1);
+ const other=papers.filter(p=>k.other.test(p.gaziCat)&&p.originR==='Tez dışı'),pair=assignR([other,other]).filter(Boolean).length;
+ const book=k.bookOk&&all.find(p=>p.type!=='Makale'&&p.gaziCat==='Kitap 1a/b/g/h');
+ const own=!!thesis||pair===2||pair===1&&!!book;
+ const counted=papers.filter(p=>p.eligible&&k.cats.test(p.gaziCat)),sum=counted.reduce((n,p)=>n+pubScore(p,s.settings),0),free=counted.some(p=>p.originR==='Tez dışı');
+ const a=derive(s,d),lang=a.score('Dil'),score=lang?.score,goal=Math.max(60,s.settings.extraLangR||0),total=a.points('verified');
+ const langRow=(min,note='')=>['Yabancı dil · en az '+min,score>=min&&!!lang?.verified,'Puanın '+(score??'yok')+note+(score>=min&&!lang.verified?' · yeterli, sonuç belgesini ekle':''),'nav:exams'];
+ const hand=key=>{const t=manualR.find(x=>x[0]===key)[1];return [t,!!s.settings[key],s.settings[key]||'Belge ya da karar bilgisini gir','edit:settings::'+key]};
  const rows=[
- ['Yabancı dil · en az '+goal+' (planlama eşiği, ilanda teyit et)',score>=goal&&!!lang?.verified,(score??'—')+' / '+goal+' · kişisel hedef '+s.settings.languageGoal+(score>=goal&&!lang.verified?' · sonuç belgesi ekle':''),'nav:exams'],
- ['Gazi A2 · özgün araştırma',!!thesis||assignR([abc,abc]).every(Boolean),thesis?.title||('Tez dışı 1a–c: '+assignR([abc,abc]).filter(Boolean).length+'/2 veya ilk isim doktora makalesi'),'nav:publications'],
- ['Gazi A2 · tez dışı eser',!!external,external?.title||'1–4 veya 6a kategorisinde en az bir eser','nav:publications'],
- ...match.map((p,i)=>[['Düzce · AHCI, ESCI, Scopus veya TR Dizin','Düzce · SCIE, SSCI veya AHCI','Düzce · ESCI, Scopus, TR Dizin veya diğer uluslararası indeks'][i],!!p,p?.title||'Ayrı bir belgeli eser gerekli',p?'edit:publications:'+p.id:'nav:publications']),
- ...manualR.map(([k,t])=>[t,!!s.settings[k],s.settings[k]||'Belge / karar bilgisi gir','edit:settings']),
- ...derive(s,d).requirements.filter(x=>x.criticalR).map(x=>[x.title,x.goal!=null&&x.value!=null&&x.value>=x.goal,(x.value??'—')+' / '+(x.goal??'—'),'edit:requirements:'+x.id])];
- return {rows,match,score,a3:!!(thesis||assignR([other,other]).every(Boolean)||other.length&&book),missing:rows.filter(x=>!x[1]),done:rows.filter(x=>x[1]).length}
+ langRow(goal,' · kişisel hedefin '+s.settings.languageGoal),
+ ['Makale koşulu · WoS dergisinde özgün araştırma',own,thesis?.title||(own?'İkinci yol sağlandı.':'Doktora tezinden ilk isim 1 makale ya da tez dışı 2 makale'+(k.bookOk?' (birinin yerine uygun kitap çalışması)':'')+' · belgeli tez dışı '+pair+'/2'),'nav:publications'],
+ ['Makale puanı · en az '+k.articles,sum>=k.articles&&free,'Belgeli '+fmt(sum)+' / '+k.articles+' · yayımlananların tahmini '+fmt(a.points('published',true))+(sum>=k.articles&&!free?' · en az biri tez dışı olmalı':' · sayılan kategoriler '+k.catText),'nav:publications'],
+ ['Toplam puan · en az '+k.total,total>=k.total,'Belgeli '+fmt(total)+' / '+k.total+' · şu anki tahmini '+fmt(a.points('published')),'nav:publications'],
+ hand('degreeR'),hand('gaziR'),
+ ...a.requirements.filter(x=>x.criticalR).map(x=>[x.title,x.goal!=null&&x.value!=null&&x.value>=x.goal,(x.value??'—')+' / '+(x.goal??'—'),'edit:requirements:'+x.id])];
+ const lead=papers.filter(p=>p.rank===1||p.leadR||p.advisorR),sets=[['1.1e','1.2','1.3'],['1.1a','1.1b','1.1c','1.1d','1.1e'],['1.2','1.3','1.4']];
+ const match=assignR(sets.map(g=>lead.filter(x=>g.includes(x.duzceCat))));
+ const alt=[
+ ['Düzce · Spor Bilimleri',[langRow(55),...match.map((p,i)=>[['AHCI, ESCI, Scopus veya TR Dizin','SCIE, SSCI veya AHCI','ESCI, Scopus, TR Dizin veya diğer uluslararası indeks'][i]+' yayını',!!p,p?.title||'Ayrı bir belgeli eser gerekli',p?'edit:publications:'+p.id:'nav:publications']),hand('classR'),hand('duzceR')]],
+ ['Bolu · Spor Bilimleri',[hand('boluR')]]];
+ return {name:k.name,rows,alt,match,score,own,missing:rows.filter(x=>!x[1]),done:rows.filter(x=>x[1]).length}
 }
-function poolText(){const a=thresholdR(state,today());return 'Kritik eşik · '+a.done+'/'+a.rows.length+' kontrol tamam. Eksikler: '+a.missing.map(x=>x[0]).join('; ')+'. Planlama: Gazi Sağlık A2; Spor Yöneticiliği kadrosu için A3 dipnotunu teyit et. Resmi uygunluk kararı değildir.'}
-function poolBrief(){
- const a=thresholdR(state,today());
- return '<div class="poolHero"><div><strong>Akademik kritik eşiğim · '+a.done+' / '+a.rows.length+'</strong><p>'+h(a.missing[0]?.[0]||'İlan koşullarını son kez kontrol et')+'</p></div>'+btn('Çalışma havuzu','nav:threshold','','primary')+btn('Sistem sağlığı','nav:health')+'</div>'
-}
+function poolText(){const a=thresholdR(state,today());return 'Atama koşulları · '+a.name+' · '+a.done+'/'+a.rows.length+' tamam. Eksikler: '+a.missing.map(x=>x[0]+' ('+x[2]+')').join('; ')+'. Alternatifler: '+a.alt.map(([n,r])=>n+' '+r.filter(x=>x[1]).length+'/'+r.length).join(', ')+'. Bu liste planlama içindir, resmi uygunluk kararı değildir.'}
 function poolView(){
  const a=thresholdR(state,today());
- return heading('Dr. Öğr. Üyesi · ilk atama','Akademik kritik eşiğim','Ortak çalışma havuzu · '+a.done+' / '+a.rows.length+' kontrol tamam. ALES kişisel hedef olarak ayrı izlenir.',btn('Koşul ekle','add:requirements','plus'))+
- section('Öncelikli koşullar',progress(a.done,a.rows.length)+'<p>Yayınlarda Gazi Sağlık Bilimleri ve Düzce koşulları birlikte izlenir. Bu liste resmî uygunluk kararı değildir.</p>'+a.rows.map(([title,ok,desc,action])=>'<div class="taskrow"><div class="grow"><b>'+h(title)+'</b><p>'+h(desc)+'</p></div>'+btn(ok?'Tamam':'İncele',action,'',ok?'secondary':'')+'</div>').join('')+btn('Belge ve kararları düzenle','edit:settings'))+
- section('Kurumlara göre farklar','<p>Gazi A3 alternatif yayın yolu: '+(a.a3?'Kayıtlarda karşılığı var':'Belgeleri kontrol et')+'. Kurum puanları birleştirilmez. Puan teyitleri ilgili cetvel üzerinden elle yapılır.</p>'+campusR.map(([n,t,url,body])=>'<details class="rotaBox"><summary>'+h(n)+' · '+h(t)+'</summary><p>'+h(body)+'</p><a href="'+url+'" target="_blank" rel="noopener">Yönergeyi aç</a></details>').join('')+'<small>Kaynak kontrolü: 21.12.2026 · İlan tarihinde yeniden doğrula.</small>')+
- section('Çalışma havuzu','<p>Yayını açarak tez bağlantısını ve iki kurumun kategorilerini seç. Kanıtı ekle ve doğrula. Sadece yayımlanmış, belgeli çalışmalar yukarıdaki listeye girer. Düzce: 1.1a–d SCIE/SSCI, 1.1e AHCI, 1.2 ESCI/Scopus, 1.3 TR Dizin, 1.4 diğer uluslararası.</p>'+addButton('publications')+state.publications.map(p=>'<div class="taskrow"><div class="grow">'+editRow('publications',p,p.short||p.title)+'<p>'+h([p.status,p.originR||'Kaynak eksik','Gazi '+(p.gaziCat||'—'),'Düzce '+(p.duzceCat||'—')].join(' · '))+'</p></div>'+chip(p.verified?'Belgeli':'Teyit gerekli')+'</div>').join(''))+
- section('Ek koşullar',derive(state,today()).requirements.map(x=>editRow('requirements',x)).join('')+btn('Aşamaları yönet','nav:career'))
+ const list=rows=>rows.map(([title,ok,desc,action])=>'<div class="taskrow"><div class="grow"><b>'+h(title)+'</b><p>'+h(desc)+'</p></div>'+btn(ok?'Tamam':'İncele',action,ok?'check':'',ok?'secondary':'')+'</div>').join('');
+ return heading('Dr. Öğr. Üyesi · ilk atama','Atama koşulları',a.name+' · '+a.done+' / '+a.rows.length+' tamam. Yalnız yayımlanmış ve belgesi eklenmiş çalışmalar sayılır.','<div class="line-actions">'+btn('Koşul ekle','add:requirements','plus')+btn('Kadro alanını değiştir','edit:settings::cadreR','edit')+'</div>')+
+ section(a.name,progress(a.done,a.rows.length)+list(a.rows)+'<p class="sub">Yönerge 02.01.2026 tarihli. İlan çıktığında koşulları yeniden doğrula; bu liste resmî uygunluk kararı değildir.</p>')+
+ section('Alternatif kurumlar',a.alt.map(([n,rows])=>'<details class="moreBox"><summary>'+h(n)+' · '+rows.filter(x=>x[1]).length+' / '+rows.length+'</summary>'+list(rows)+'</details>').join(''))+
+ section('Yayınların kategorileri','<p class="sub">Yayını açıp kaynağını ve iki kurumun kategorisini seç, belgesini ekle ve doğrula.</p>'+state.publications.filter(p=>p.type!=='Bildiri').map(p=>'<div class="taskrow"><button class="rowName grow" type="button" data-act="edit:publications:'+h(p.id)+'"><b>'+h(p.short||p.title)+'</b><small>'+h([p.status,p.originR&&p.originR!=='Belirsiz'?p.originR:'Kaynak seçilmedi','Gazi '+(p.gaziCat&&p.gaziCat!=='Belirsiz'?p.gaziCat:'—'),'Düzce '+(p.duzceCat&&p.duzceCat!=='Belirsiz'?p.duzceCat:'—')].join(' · '))+'</small></button>'+chip(p.verified?'Belgeli':'Teyit gerekli')+'</div>').join(''))+
+ section('Kurumlara göre kurallar',campusR.map(([n,t,url,body])=>'<details class="moreBox"><summary>'+h(n)+' · '+h(t)+'</summary><p>'+h(body)+'</p><a href="'+url+'" target="_blank" rel="noopener">Yönergeyi aç</a></details>').join('')+'<p class="sub">Düzce kategorileri: 1.1a–d SCIE/SSCI, 1.1e AHCI, 1.2 ESCI/Scopus, 1.3 TR Dizin, 1.4 diğer uluslararası. Kaynak kontrolü: 21.12.2026.</p>')
 }
 
 let initialised=false,baseline, preview=null, versionList=[],pendingCount=0, calMonth='',calType='',delayId='',delayDays=0;
@@ -295,7 +304,7 @@ async function loadData(){
  const b=await readR();
  if(saving)return;
  baseline=b.base||b.state;applied=b.state;state=structuredClone(b.state);revision=b.revision;saveError=false;
- if(!initialised){initialised=true;if(state.settings.remember)localThread=state.chat.filter(x=>x.content).slice(-30);queueMicrotask(aiTick)}
+ if(!initialised){initialised=true;queueMicrotask(aiTick);queueMicrotask(chatLoad)}
  if(b.fromDisk){render();if(b.retry)retryR();return}
  let draft;try{draft=sessionStorage.getItem('rotaDraft');if(draft)JSON.parse(draft)}catch{draft=null}
  if(draft){const d=JSON.parse(draft);if(!eq(d.snap,state)&&confirm('Bu sekmede kaydedilmemiş değişiklikler var. Kurtarılsın mı?')){state=mergeRows(d.base,d.snap,state);return save('Kurtarma')}sessionStorage.removeItem('rotaDraft')}
@@ -314,7 +323,7 @@ function exportData(){state.settings.lastBackup=today();download('Akademik-Rota-
 // Ekleme dosyası: kayıtları silmeden yenilerini ekler; senin değiştirdiğin alanlara dokunmaz.
 const addGroups=['tasks','goals','publications','extraPoints','notes'],addSettings=['source','sourceDate','version','bookCap','eventCap'];
 function addFrom(base,file){
- const s=structuredClone(base),done={added:[],updated:[],kept:[]},same=(a,b)=>eq(a??null,b??null)||(a??'')===''&&(b??'')==='';
+ const s=structuredClone(base),done={added:[],updated:[],kept:[]},bos=a=>(a??'')===''||a==='Belirsiz',same=(a,b)=>eq(a??null,b??null)||bos(a)&&bos(b);
  if(file?.surum!==1||!Array.isArray(file.kayitlar)||file.kayitlar.length>300)throw Error('Ekleme dosyası tanınmadı.');
  for(const {collection:k,id,patch,from} of file.kayitlar){
  if(!patch||typeof patch!=='object'||!(k==='settings'?Object.keys(patch).every(f=>addSettings.includes(f)):addGroups.includes(k)&&typeof id==='string')||patch.verified)throw Error('Ekleme dosyasında geçersiz kayıt var.');
@@ -347,13 +356,13 @@ function setupExtras(){
  const src=()=>[ftext('source','Kaynak / URL'),fdate('sourceDate','Kaynak tarihi'),ftext('version','Sürüm')];
  const add=(k,title,fields)=>schemas[k]={title,defaults:()=>({title:'',phaseId:state.settings.activePhaseId}),fields:()=>[ftext('title','Başlık',{required:true,full:true}),...fields()]};
  add('phases','Kariyer aşaması',()=>[fselect('status','Durum',['Planlandı','Aktif','Tamamlandı','İptal']),ftext('institution','Kurum'),fdate('targetStart','Başlangıç'),fdate('targetEnd','Hedef bitiş'),fdate('actualEnd','Gerçekleşen bitiş'),farea('notes','Notlar')]);
- add('requirements','Koşul',()=>[fcheck('criticalR','Kritik eşik listesine ekle'),fselect('kind','Tür',['Sınav','Puan','Yayın','Ders','Süre','Belge','Diğer']),fselect('key','Hesaplama',[['','Elle gir'],['alesGoal','ALES'],['languageGoal','Dil'],['articleGoal','Makale puanı'],['totalGoal','Toplam puan'],['count','Yayın adedi']]),num('targetValue','Hedef (boşsa genel ayar)'),num('actual','Elle girilen değer'),ftext('unit','Birim'),fdate('dueDate','Hedef tarih'),fdate('officialDeadline','Resmi son tarih'),...src(),fcheck('verified','Kanıtı doğruladım')]);
+ add('requirements','Koşul',()=>[fcheck('criticalR','Atama koşulları listesine ekle'),fselect('kind','Tür',['Sınav','Puan','Yayın','Ders','Süre','Belge','Diğer']),fselect('key','Hesaplama',[['','Elle gir'],['alesGoal','ALES'],['languageGoal','Dil'],['articleGoal','Makale puanı'],['totalGoal','Toplam puan'],['count','Yayın adedi']]),num('targetValue','Hedef (boşsa genel ayar)'),num('actual','Elle girilen değer'),ftext('unit','Birim'),fdate('dueDate','Hedef tarih'),fdate('officialDeadline','Resmi son tarih'),...src(),fcheck('verified','Kanıtı doğruladım')]);
  add('allocations','Haftalık dağılım',()=>[fdate('from','İlk gün'),fdate('to','Son gün'),...['language','ales','phd','papers','profile'].map((k,i)=>num(k,['Dil','ALES','Doktora','Yayın','Akademik profil'][i]+' · saat ağırlığı'))]);
  add('events','Etkinlik',()=>[fselect('type','Tür',['Kişisel','Kurs','Toplantı','Danışman','Kongre','Diğer']),fdate('date','Başlangıç',{required:true}),fdate('endDate','Bitiş / son tekrar'),ftext('startTime','Başlangıç saati',{t:'time'}),ftext('endTime','Bitiş saati',{t:'time'}),ftext('weekdays','Tekrar · Pzt=1, Paz=7 (ör. 2,4)'),fselect('milestoneId','Aşama',options('milestones')),farea('notes','Not')]);
  add('journals','Dergi',()=>[ftext('index','İndeks'),num('typicalReviewDays','Ortalama karar günü'),num('printing','Kabulden yayıma gün'),...src()]);
  add('attachments','Kanıt',()=>[ftext('url','Belge URL',{t:'url',required:true,full:true}),fselect('type','Tür',['Kabul yazısı','Sonuç belgesi','DOI','İndeks kanıtı','Danışman onayı','Diğer'])]);
  const extra={
- settings:()=>[...manualR.map(([k,t])=>ftext(k,t+' · belge veya karar referansı',{full:true})),num('extraLangR','Varsa ek kurumun dil alt sınırı'),fselect('activePhaseId','Aktif aşama',options('phases').slice(1)),ftext('brand','Yan menü alt başlığı'),ftext('langExams','Dil sınavları · virgülle ayır'),num('netGoal','Kişisel ALES toplam net hedefi'),ftext('rankFactors','Yazar sırası katsayıları (ör. 1,0.8,0.6)'),num('correspondingFactor','Sorumlu yazar katsayısı'),num('bookCap','Kitap puanı üst sınırı (boş = yok)'),num('eventCap','Bilimsel toplantı puanı üst sınırı (boş = yok)'),...src(),farea('aiProfile','Yapay zekâya tanıtımın (alanın, deneyimin, zorlandığın konular)'),farea('degreeNote','Mezuniyet yayın şartı notu'),fcheck('noDesk','Yapay zekâ sohbetini kapat (yalnız kayıt asistanı)'),fcheck('noDaily','Doğal dil kayıtlarını kapat'),fcheck('askFirst','Danışman kaydetmeden önce bana sorsun'),fcheck('remember','Sohbeti bu site hesabında sakla (son 30 mesaj)'),...rules.map(([key,label])=>fcheck('no_'+key,'Öneriyi kapat: '+label))],
+ settings:()=>[fselect('cadreR','Gazi kadro alanı',[['A3','A3 · Sosyal Bilimler (Spor Yöneticiliği)'],['A2','A2 · Sağlık Bilimleri']]),...manualR.map(([k,t])=>ftext(k,t+' · belge veya karar referansı',{full:true})),num('extraLangR','Varsa ek kurumun dil alt sınırı'),fselect('activePhaseId','Aktif aşama',options('phases').slice(1)),ftext('brand','Yan menü alt başlığı'),ftext('langExams','Dil sınavları · virgülle ayır'),num('netGoal','Kişisel ALES toplam net hedefi'),ftext('rankFactors','Yazar sırası katsayıları (ör. 1,0.8,0.6)'),num('correspondingFactor','Sorumlu yazar katsayısı'),num('bookCap','Kitap puanı üst sınırı (boş = yok)'),num('eventCap','Bilimsel toplantı puanı üst sınırı (boş = yok)'),...src(),farea('aiProfile','Yapay zekâya tanıtımın (alanın, deneyimin, zorlandığın konular)'),farea('degreeNote','Mezuniyet yayın şartı notu'),fcheck('noDesk','Yapay zekâ sohbetini kapat (yalnız kayıt asistanı)'),fcheck('noDaily','Doğal dil kayıtlarını kapat'),fcheck('askFirst','Danışman kaydetmeden önce bana sorsun'),fcheck('noRemember','Sohbeti saklama (sayfa yenilenince silinsin)'),...rules.map(([key,label])=>fcheck('no_'+key,'Öneriyi kapat: '+label))],
  milestones:()=>[fdate('actualDate','Gerçekleşen tarih'),fdate('officialDeadline','Resmi son tarih'),ftext('condition','Koşul'),...src(),fselect('dependsOn','Önceki adım',options('milestones')),num('minGapDays','Asgari gün farkı'),num('estimatedDays','Kalan çalışma günü'),fcheck('defense','Savunma adımı'),fcheck('needPaper','Mezuniyet makalesine bağlı')],
  publications:()=>[ ...poolFields(),fselect('requirementId','Bağlı koşul',options('requirements')),fcheck('correspondingAuthor','Sorumlu yazarım'),fcheck('degree','Mezuniyet yayını adayı'),fdate('submittedAt','Gönderim'),fdate('lastResponseAt','Son yanıt'),fdate('deadline','Son tarih'),ftext('deadlineTitle','Teslim türü'),farea('alternatives','Alternatif dergiler · satır başına bir ad')],
  tasks:()=>[fselect('milestoneId','Doktora adımı',options('milestones'))],
@@ -363,7 +372,6 @@ function setupExtras(){
  for(const [k,sch] of Object.entries(schemas)){
  const orig=sch.fields;sch.fields=()=>[...orig(),...(extra[k]?.()||[]),...(phaseGroups.includes(k)?[fselect('phaseId','Kariyer aşaması',options('phases'))]:[])]
  }
- nav.push(['threshold','Kritik eşik','target'],['health','Sistem sağlığı','settings'],['career','Kariyer & koşullar','target'],['dossier','Başvuru dosyası','book'])
 }
 function linked(k,id){
  const found=[];
@@ -407,8 +415,8 @@ function exportCSV(k){
 }
 function storageText(){const n=new TextEncoder().encode(JSON.stringify(state)).length;return 'Kayıtların '+fmt(n/1024)+' KB. 8 MB sınırın %'+(n/80000).toLocaleString('tr-TR',{maximumFractionDigits:1})+' kadarı dolu.'}
 function settingsExtra(){
- return section('Depolama',storageText()+' Tam yedeğini düzenli olarak indir.')+section('Sürüm geçmişi',btn('Geçmişi getir','versions')+btn('Son işlemi geri al','undoLast')+'<p>Son 20 değişiklik ve son 10 günün kapanış hâli saklanır. Mac açıkken günde bir yedek de Mac’ine kaydedilir.</p>'+versionList.map(v=>btn('#'+v.revision+' · '+new Date(v.updated_at).toLocaleString('tr-TR'),'restore:'+v.revision)).join(''))+
- section('Otomatik öneri kuralları',rules.map(([k,l])=>'<p>'+h(l)+' · '+(state.settings['no_'+k]?'Kapalı':'Açık')+'</p>').join('')+btn('Kuralları ve eklentileri düzenle','edit:settings'))+
+ return section('Depolama',storageText()+' Tam yedeğini düzenli olarak indir.')+section('Sürüm geçmişi',btn('Geçmişi getir','versions')+btn('Son işlemi geri al','undoLast')+'<p>Son 20 değişiklik, son 10 günün kapanışı ve son 12 ayın ay sonu hâli bulutta saklanır; bunun için bilgisayarın açık olması gerekmez. Mac açıkken günde bir yedek de Mac’ine kaydedilir.</p>'+versionList.map(v=>btn('#'+v.revision+' · '+new Date(v.updated_at).toLocaleString('tr-TR'),'restore:'+v.revision)).join(''))+
+ section('Otomatik öneri kuralları',rules.map(([k,l])=>'<p>'+h(l)+' · '+(state.settings['no_'+k]?'Kapalı':'Açık')+'</p>').join('')+btn('Kuralları düzenle','edit:settings::no_papers'))+
  section('Excel için CSV · son yedek: '+dateFmt(state.settings.lastBackup),Object.keys(schemas).filter(k=>Array.isArray(state[k])).map(k=>btn(schemas[k].title,'csv:'+k)).join(''))
 }
 function proposalsUI(){
@@ -470,7 +478,7 @@ function derive(s,d){
 function examCard(exam,goal){
  const a=exam==='ALES',r=official(exam),date=state.examDates.filter(x=>x.exam===exam&&x.date>=today()&&!['İptal','Tamamlandı'].includes(x.status)).map(x=>x.date).sort()[0],n=date?diff(date):null;
  const t=projectExam(exam,state.examResults,date),needed=a?state.settings.netGoal:Math.ceil(goal/1.25),unit=a?'net':'doğru',gap=needed!=null&&t.last!=null?Math.max(0,needed-t.last):null;
- return section(exam+' · '+goal+' puan', '<div class="value">'+h(r?.score??'—')+'</div>'+chip(r?.score>=goal?'Tamamlandı':r?.exam||'Geçerli sonuç yok')+'<p>'+ (date?dateFmt(date)+' · '+n+' gün':'Gelecek tarih girilmedi')+'</p><div class="barsR">'+t.ys.map(y=>'<span style="height:'+Math.max(20,y)+'%">'+fmt(y)+'</span>').join('')+'</div><p>'+(gap==null?'Deneme ve '+unit+' hedefi gerekli':'Kalan: '+fmt(gap)+' '+unit+(n>0?' · Haftada +'+fmt(gap*7/n):''))+'</p>'+(t.range?'Yaklaşık eğilim: '+t.range.join('–')+' '+unit+' · puan tahmini değildir.':'Aralık için farklı tarihlerde en az 4 deneme ve sınav tarihi gerekli.'))
+ return section(exam+' · '+goal+' puan', '<div class="value">'+h(r?.score??'—')+'</div>'+chip(r?.score>=goal?'Tamamlandı':r?.exam||'Geçerli sonuç yok')+'<p>'+ (date?dateFmt(date)+' · '+n+' gün':'Gelecek tarih girilmedi')+'</p><div class="barsR">'+t.ys.map(y=>'<span style="height:'+Math.max(20,y)+'%">'+fmt(y)+'</span>').join('')+'</div><p>'+(gap==null?'Deneme ve '+unit+' hedefi gerekli':'Kalan: '+fmt(gap)+' '+unit+(n>0?' · Haftada +'+fmt(gap*7/n):''))+'</p>'+(t.range?'Yaklaşık eğilim: '+t.range.join('–')+' '+unit+' · puan tahmini değildir.':'Tahmin aralığı için farklı tarihlerde en az 4 deneme ve sınav tarihi gerekli.'))
 }
 function degreeBox(detail=false){
  const g=projectGraduation(state,today(),detail?delayId:'',detail?delayDays:0);
@@ -480,7 +488,7 @@ function degreeBox(detail=false){
 function careerView(print=false){
  const a=derive(state,today());
  const req=a.requirements.map(x=>'<div class="taskrow"><div class="grow">'+editRow('requirements',x)+'<p>'+h(x.value??'—')+' / '+h(x.goal??'—')+' '+h(x.unit)+' · '+(!x.source?'Teyit gerekli':h(x.source)+(x.sourceDate&&diff(today(),x.sourceDate)>365?' · Gözden geçir':''))+'</p>'+proofHTML('requirements',x.id)+'</div></div>').join('');
- return heading('Akademik kariyer',print?'Başvuru dosyası':'Kariyer & koşullar',print?'Yazdırmadan önce kanıtlarını ve tarihleri kontrol et.':'Aşamalarını, koşullarını ve haftalık dağılımını yönet.')+section(a.phase.title+' · Koşullar',req+addButton('requirements')+btn('Yazdır / PDF','printR'))+(print?section(state.settings.name+' · Akademik özgeçmiş','<p>Hedeflenen kadro: '+h(state.settings.target)+'</p>'+state.publications.map(x=>'<p>'+h(x.year)+' · '+h(x.title)+' — '+h(x.status)+' · '+proofHTML('publications',x.id)+'</p>').join('')+state.attachments.map(x=>'<p>'+h(x.title)+' · '+h(x.url)+'</p>').join('')):section('Kariyer aşamaları',state.phases.map(x=>editRow('phases',x,x.title+' · '+x.status)).join('')+addButton('phases')+btn('Aktif aşamayı değiştir','edit:settings'))+section('Haftalık dağılım · saat ağırlıkları',state.allocations.filter(x=>x.phaseId===a.phase.id).map(x=>editRow('allocations',x,x.title+' · '+(x.from||'…')+' / '+(x.to||'…'))).join('')+addButton('allocations'))+section('Kanıtlar',state.attachments.map(x=>editRow('attachments',x)).join('')||'Kaydı düzenleyerek bir belge bağlantısı ekle.'))
+ return heading('Akademik kariyer',print?'Başvuru dosyası':'Aşamalar ve hedefler',print?'Yazdırmadan önce kanıtlarını ve tarihleri kontrol et.':'Aşamalarını, koşullarını ve haftalık dağılımını yönet.')+section(a.phase.title+' · Koşullar',req+addButton('requirements')+btn('Yazdır / PDF','printR'))+(print?section(state.settings.name+' · Akademik özgeçmiş','<p>Hedeflenen kadro: '+h(state.settings.target)+'</p>'+state.publications.map(x=>'<p>'+h(x.year)+' · '+h(x.title)+' — '+h(x.status)+' · '+proofHTML('publications',x.id)+'</p>').join('')+state.attachments.map(x=>'<p>'+h(x.title)+' · '+h(x.url)+'</p>').join('')):section('Kariyer aşamaları',state.phases.map(x=>editRow('phases',x,x.title+' · '+x.status)).join('')+addButton('phases')+btn('Aktif aşamayı değiştir','edit:settings'))+section('Haftalık dağılım · saat ağırlıkları',state.allocations.filter(x=>x.phaseId===a.phase.id).map(x=>editRow('allocations',x,x.title+' · '+(x.from||'…')+' / '+(x.to||'…'))).join('')+addButton('allocations'))+section('Kanıtlar',state.attachments.map(x=>editRow('attachments',x)).join('')||'Kaydı düzenleyerek bir belge bağlantısı ekle.'))
 }
 function journalBox(){
  const future=[];let points=articleScore('published');
@@ -494,6 +502,15 @@ function journalBox(){
 }
 
 
+// "5–9 Mart 2030" gibi yazılmış başvuru dönemi tarihe çevrilir; elle girilmiş tarih varsa o geçerlidir.
+function examReg(x){
+ const months='ocak subat mart nisan mayis haziran temmuz agustos eylul ekim kasim aralik'.split(' ');
+ const m=!x.registrationStart&&!x.registrationEnd&&plain(x.registration).match(/^(\d{1,2})(?:\s+([a-z]+))?(?:\s+(\d{4}))?\s*[–—]?\s*(\d{1,2})\s+([a-z]+)\s+(\d{4})$/);
+ if(!m)return x;
+ const last=months.indexOf(m[5]),first=m[2]?months.indexOf(m[2]):last;if(last<0||first<0)return x;
+ const day=(y,mo,d)=>y+'-'+String(mo+1).padStart(2,'0')+'-'+d.padStart(2,'0'),a=day(m[3]||m[6]-(first>last),first,m[1]),b=day(m[6],last,m[4]);
+ return validDate(a)&&validDate(b)&&a<=b?{...x,registrationStart:a,registrationEnd:b}:x
+}
 function calendarItems(s,from,to){
  const list=[];
  function add(k,x,date,type,label='',official=false){
@@ -502,7 +519,7 @@ function calendarItems(s,from,to){
  for(const x of s.tasks){add('tasks',x,x.due,'Teslim');if(x.pinDay!==x.due)add('tasks',x,x.pinDay,'Plan','Planlanan');}
  for(const x of s.requirements){add('requirements',x,x.dueDate,'Koşul');add('requirements',x,x.officialDeadline,'Koşul','Resmi son gün',true)}
  for(const x of s.milestones){add('milestones',x,x.date,'Doktora','Hedef');add('milestones',x,x.officialDeadline,'Doktora','Resmi son gün',true)}
- for(const x of s.examDates)for(const [f,l] of Object.entries({date:'Sınav',registrationStart:'Başvuru başlangıcı',registrationEnd:'Başvuru sonu',lateRegistrationEnd:'Geç başvuru sonu',resultDate:'Sonuç'}))add('examDates',x,x[f],f.startsWith('registration')||f.startsWith('late')?'Başvuru':'Sınav',l,f.endsWith('End'));
+ for(const x of s.examDates.map(examReg))for(const [f,l] of Object.entries({date:'Sınav ·',registrationStart:'Başvuru başlıyor ·',registrationEnd:'Başvurunun son günü ·',lateRegistrationEnd:'Geç başvurunun son günü ·',resultDate:'Sonuç ·'}))add('examDates',x,x[f],f.startsWith('registration')||f.startsWith('late')?'Başvuru':'Sınav',l,f.endsWith('End'));
  for(const x of s.publications){add('publications',x,x.deadline,'Yayın',x.deadlineTitle);for(const v of x.deadlines||[])add('publications',x,v.date,'Yayın',v.title)}
  for(const x of s.events){
  if(!x.weekdays){add('events',x,x.date,x.type);continue}
@@ -539,7 +556,7 @@ function monthCalendar(home=false){
  const count=day.length;
  return '<div class="monthCell'+(!inMonth?' outside':'')+(d===now?' monthToday':'')+(dateObj(d).getDay()%6===0?' monthWeekend':'')+'" data-date="'+d+'"><button class="monthDate" data-act="onDay:'+d+'" aria-label="'+h(heading+' · '+count+' kayıt')+'"'+(d===now?' aria-current="date"':'')+'><span>'+dateObj(d).getDate()+'</span><span class="monthDayCount">'+(count?count+' kayıt':'')+'</span><span class="monthAdd" aria-hidden="true">+</span></button><div class="monthEvents">'+day.slice(0,3).map(v=>'<button class="monthItem month-'+calColor(v)+(v.done?' monthDone':'')+'" data-act="onDay:'+d+'" title="'+h((v.x.startTime?v.x.startTime+' · ':'')+v.label.trim())+'"><span class="monthItemTitle">'+h((v.x.startTime?v.x.startTime+' ':'')+v.label.trim())+'</span></button>').join('')+(count>3?'<button class="monthMore" data-act="onDay:'+d+'">+'+(count-3)+' diğer</button>':'')+'</div></div>';
  }).join('');
- return '<section class="card section monthCard" aria-label="Aylık takvim"><div class="monthToolbar"><div class="monthHeading"><div class="eyebrow">AYLIK TAKVİM</div><h2>'+h(monthTitle)+'</h2><small>'+items.length+' kayıt · '+dateObj(to).getDate()+' gün</small></div><div class="monthControls">'+btn('Bugün','month:0')+'<div class="monthArrows">'+navBtn('Önceki ay',-1,'‹')+navBtn('Sonraki ay',1,'›')+'</div><select aria-label="Takvim kayıt türü" id="calFilter">'+calTypes.map(x=>'<option value="'+x+'" '+(calType===x?'selected':'')+'>'+(x||'Tümü')+'</option>').join('')+'</select>'+(home?btn('Takvimi aç','nav:calendar','','secondary'):btn('ICS indir','icsR','','secondary'))+'</div></div><div class="monthGrid"><div class="monthWeekdays">'+['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'].map(x=>'<div>'+x+'</div>').join('')+'</div><div class="monthCells">'+cells+'</div></div><div class="monthFoot"><div class="monthLegend">'+[['blue','Doktora'],['teal','Yayın'],['purple','Dil / kurs'],['amber','ALES / sınav'],['red','Resmî son gün'],['slate','Diğer'],['green','Kişisel']].map(([c,t])=>'<span><i class="month-'+c+'"></i>'+t+'</span>').join('')+'</div><small>Bir güne tıklayarak kayıtlarını gör veya yeni etkinlik ekle.</small></div></section>';
+ return '<section class="card section monthCard" aria-label="Aylık takvim"><div class="monthToolbar"><div class="monthHeading"><div class="eyebrow">AYLIK TAKVİM</div><h2>'+h(monthTitle)+'</h2><small>'+items.length+' kayıt · '+dateObj(to).getDate()+' gün</small></div><div class="monthControls">'+btn('Bugün','month:0')+'<div class="monthArrows">'+navBtn('Önceki ay',-1,'‹')+navBtn('Sonraki ay',1,'›')+'</div><select aria-label="Takvim kayıt türü" id="calFilter">'+calTypes.map(x=>'<option value="'+x+'" '+(calType===x?'selected':'')+'>'+(x||'Tümü')+'</option>').join('')+'</select>'+(home?btn('Takvimi aç','nav:calendar','','secondary'):btn('Hatırlatma ekle','remindR','clock','secondary'))+'</div></div><div class="monthGrid"><div class="monthWeekdays">'+['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'].map(x=>'<div>'+x+'</div>').join('')+'</div><div class="monthCells">'+cells+'</div></div><div class="monthFoot"><div class="monthLegend">'+[['blue','Doktora'],['teal','Yayın'],['purple','Dil / kurs'],['amber','ALES / sınav'],['red','Resmî son gün'],['slate','Diğer'],['green','Kişisel']].map(([c,t])=>'<span><i class="month-'+c+'"></i>'+t+'</span>').join('')+'</div><small>Bir güne tıklayarak kayıtlarını gör veya yeni etkinlik ekle.</small></div></section>';
 }
 function calendarPage(){
  const {items}=agenda(),dead=items.filter(v=>!v.done&&(v.official||['Yayın','Teslim'].includes(v.type))),busy=dead.find((v,i)=>dead[i+3]&&diff(dead[i+3].date,v.date)<=2);
@@ -550,19 +567,46 @@ function dayDetails(d){
  const items=calendarItems(state,d,d).sort((a,b)=>String(a.x.startTime||'').localeCompare(b.x.startTime||''));
  return '<div class="dialog-header"><div><div class="eyebrow">'+h(dateObj(d).toLocaleDateString('tr-TR',{weekday:'long'}))+'</div><h2>'+h(dateFmt(d))+'</h2></div>'+btn('Kapat','close-dialog','','icon')+'</div><div class="monthDetailList">'+(items.length?items.map(v=>'<div class="monthDetail"><i class="month-'+calColor(v)+'"></i><div class="grow"><div class="meta">'+h(v.type)+(v.x.startTime?' · '+h(v.x.startTime+(v.x.endTime?' – '+v.x.endTime:'')):'')+(v.done?' · Tamamlandı':'')+'</div><b>'+h(v.label.trim())+'</b><div class="line-actions">'+btn(v.x.weekdays?'Seriyi düzenle':'Düzenle','edit:'+v.k+':'+v.x.id,'','icon')+(v.x.weekdays?btn('Yalnız bu günü düzenle','single:'+v.x.id+':'+d,'','icon')+btn('Bu günü iptal et','omit:'+v.x.id+':'+d,'','icon'):'')+'</div></div></div>').join(''):'<p class="sub">Bu gün için henüz kayıt yok.</p>')+'</div><div class="dialog-footer">'+btn('Görev ekle','dayAdd:tasks:'+d,'plus')+btn('Yayın ekle','dayAdd:publications:'+d,'plus')+btn('Etkinlik ekle','dayAdd:events:'+d,'plus','primary')+'</div>';
 }
-function icsText(items){
+// Telefon takvimine giden kayıtlar: bugünden sonraki açık işler, sınavlar, başvurular ve etkinlikler.
+const REMIND_KEY='rota-takvim',remindSign=v=>[v.k,v.x.id,plain(v.label),v.x.weekdays?'seri':v.date].join('|');
+function remindSent(){try{return new Set(JSON.parse(localStorage.getItem(REMIND_KEY)||'[]'))}catch{return new Set()}}
+function remindItems(onlyNew=true){
+ const sent=onlyNew?remindSent():new Set(),seen=new Set();
+ return calendarItems(state,today(),addDays(today(),1100)).filter(v=>{const k=remindSign(v);if(v.done||v.type==='Plan'||sent.has(k)||seen.has(k))return false;seen.add(k);return true})
+}
+function remindBanner(){
+ if(typeof matchMedia!=='function'||!matchMedia('(pointer:coarse)').matches)return '';
+ const n=remindItems(),big=n.filter(v=>v.k!=='tasks').length;
+ return big||n.length>2?'<div class="remindBar">'+ico('clock')+'<span>Telefon takviminde olmayan '+n.length+' tarih var.</span>'+btn('Hatırlatma ekle','remindR','','secondary')+'</div>':''
+}
+function remindDialog(){
+ const fresh=remindItems().length,all=remindItems(false).length,sent=all-fresh,d=$('#dialog'),dev=deviceName();
+ const how=dev==='iPhone / iPad'?'İnen dosyaya dokun, <b>Tümünü Ekle</b>’yi seç.':dev==='Android'?'İnen dosyaya dokun, takvim uygulamanı seç.':'Bu dosyayı telefonunda açman gerekir. Akademik Rota’yı telefonda açıp aynı düğmeye basmak daha kolaydır.';
+ d.innerHTML='<div class="dialog-header"><h2>Telefona hatırlatma ekle</h2>'+btn('Kapat','close-dialog','','icon')+'</div><p>Sınavlar, başvuru dönemleri, doktora adımları, teslimler ve etkinlikler telefonunun takvimine alarmlı olarak eklenir. Uygulama ya da bilgisayar kapalıyken de uyarı gelir.</p><ul class="plainList"><li>Başvuru başlarken o sabah, biterken 3 gün ve 1 gün önce</li><li>Sınavdan 7 gün ve 1 gün önce</li><li>Doktora adımından 14 gün ve 1 gün önce</li><li>Görevlerden 1 gün önce, saatli etkinliklerden 1 gün ve 1 saat önce</li></ul><p>'+how+'</p><p class="sub">Google Takvim dosyadaki alarm saatlerini almayabilir; o zaman kendi varsayılan bildirimini kullanır. Bir kaydın tarihi sonradan değişirse eskisini takvimden silmen gerekir.</p><div class="dialog-footer">'+(sent?btn('Hepsini yeniden indir ('+all+')','remindGet:all'):'')+(fresh?btn(sent?'Yeni tarihleri indir ('+fresh+')':'Takvim dosyasını indir ('+fresh+')','remindGet:new','download','primary'):'<span class="sub">Yeni tarih yok.</span>')+'</div>';
+ if(!d.open)d.showModal()
+}
+// Gün boyu süren kayıtta süre günün başından (00.00) sayılır: PT9H o sabah 09.00, -PT15H önceki sabah 09.00.
+function remindTimes(v){
+ if(v.x.startTime)return ['-P1D','-PT1H'];
+ if(v.type==='Başvuru')return v.official?['-P2DT15H','-PT15H']:['PT9H'];
+ if(v.type==='Sınav')return v.label.startsWith('Sonuç')?['PT9H']:['-P6DT15H','-PT15H'];
+ if(v.type==='Doktora')return ['-P13DT15H','-PT15H'];
+ return v.k==='tasks'?['-PT15H']:['-P2DT15H','-PT15H']
+}
+function icsText(items,remind=false){
  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Akademik Rota//TR','X-WR-TIMEZONE:Europe/Istanbul','BEGIN:VTIMEZONE','TZID:Europe/Istanbul','BEGIN:STANDARD','DTSTART:19700101T000000','TZOFFSETFROM:+0300','TZOFFSETTO:+0300','TZNAME:+03','END:STANDARD','END:VTIMEZONE'];
- const seen=new Set(),dt=d=>d.replaceAll('-',''),tm=t=>'T'+t.replace(':','')+'00';
- for(const {x,k,date,label} of items){
+ const icsLine=t=>t.trim().replace(/([\\;,])/g,'\\$1').replace(/[\r\n]+/g,'\\n'),seen=new Set(),dt=d=>d.replaceAll('-',''),tm=t=>'T'+t.replace(':','')+'00';
+ for(const {x,k,date,label,type,official} of items){
  if(x.weekdays&&seen.has(x.id))continue;
  seen.add(x.id);
  const start=x.startTime;
- lines.push('BEGIN:VEVENT','UID:'+k+'-'+x.id+'-'+dt(date)+'-'+encodeURIComponent(label)+'@rota','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z','SUMMARY:'+label.trim().replace(/([\\;,])/g,'\\$1').replace(/[\r\n]+/g,'\\n'),'DTSTART'+(start?';TZID=Europe/Istanbul:':';VALUE=DATE:')+dt(date)+(start?tm(start):''));
+ lines.push('BEGIN:VEVENT','UID:'+k+'-'+x.id+'-'+dt(date)+'-'+encodeURIComponent(label)+'@rota','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z','SUMMARY:'+icsLine(label),'DTSTART'+(start?';TZID=Europe/Istanbul:':';VALUE=DATE:')+dt(date)+(start?tm(start):''));
  if(start&&x.endTime)lines.push('DTEND;TZID=Europe/Istanbul:'+dt(date)+tm(x.endTime));
  if(x.weekdays){
  lines.push('RRULE:FREQ=WEEKLY;BYDAY='+x.weekdays.split(',').map(n=>['','MO','TU','WE','TH','FR','SA','SU'][Number(n)]).join(',')+(x.endDate?';UNTIL='+dt(x.endDate)+(start?'T205959Z':''):''));
  for(const ex of x.exceptions||[])lines.push('EXDATE'+(start?';TZID=Europe/Istanbul:':';VALUE=DATE:')+dt(ex)+(start?tm(start):''))
  }
+ if(remind)for(const t of remindTimes({x,k,date,label,type,official}))lines.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsLine(label),'TRIGGER:'+t,'END:VALARM');
  lines.push('END:VEVENT')
  }
  lines.push('END:VCALENDAR','');return lines.map(l=>{let out='',n=0;for(const c of l){const len=new TextEncoder().encode(c).length;if(n+len>75){out+='\r\n ';n=1}out+=c;n+=len}return out}).join('\r\n')
@@ -594,7 +638,12 @@ document.addEventListener('click',async e=>{
  if(cmd==='resend'&&confirm('Yeni dergiye gerçekten gönderdiysen onayla.')){
  const x=state.publications.find(p=>p.id===id);x.journal=x.alternatives.split('\n')[0];x.alternatives=x.alternatives.split('\n').slice(1).join('\n');x.submittedAt=today();x.lastResponseAt='';x.status='Gönderildi';save('Gönderim')}
  if(cmd==='month'){calMonth=Number(id)?shiftMonth(calMonth||today(),Number(id)):monthStart(today());render()}
- if(cmd==='icsR')download('Rota.ics',icsText(agenda().items),'text/calendar;charset=utf-8');
+ if(cmd==='remindR')remindDialog();
+ if(cmd==='remindGet'){
+ const items=remindItems(id==='new');download('Akademik-Rota-Takvim.ics',icsText(items,true),'text/calendar;charset=utf-8');
+ try{localStorage.setItem(REMIND_KEY,JSON.stringify(remindItems(false).map(remindSign)))}catch{}
+ $('#dialog').close();render();notify('Takvim dosyası indirildi. Telefonda açıp ekle.')
+ }
  if(cmd==='onDay'&&validDate(id)){const d=$('#dialog');d.innerHTML=dayDetails(id);d.showModal()}
  if(cmd==='dayAdd'){$('#dialog').close();openEditor(id,null,{[id==='tasks'?'due':id==='events'?'date':'deadline']:date})}
  if(cmd==='omit'||cmd==='single'){
@@ -768,7 +817,7 @@ function dayPlan(d=today()){
  }
  for(const item of calendarItems(state,d,d))if(item.k!=='tasks'&&!item.done)fixed.push({...item.x,kind:item.k,title:item.label,status:item.type})
  required.sort((a,b)=>Number(b.due===d)-Number(a.due===d)||(a.due||'9999').localeCompare(b.due||'9999')||a.priority-b.priority);
- suggest.sort((a,b)=>Number(b.status==='Devam ediyor')-Number(a.status==='Devam ediyor')||a.priority-b.priority||(a.due||'9999').localeCompare(b.due||'9999'));
+ suggest.sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||Number(b.status==='Devam ediyor')-Number(a.status==='Devam ediyor')||a.priority-b.priority);
  return {required,suggest:suggest.slice(0,Math.max(0,3-required.length-fixed.length)),finished,fixed}
 }
 function focusRow(t,d){
@@ -895,11 +944,15 @@ function actionContext(raw=currentAction){
  const s=state,q=actionText(raw);
  const score=x=>actionText(x.title||x.short).split(/\W+/).filter(w=>w.length>2&&q.includes(w)).length;
  const pick=(rows,map,n)=>[...rows].sort((a,b)=>score(b)-score(a)).slice(0,n).map(map);
- return JSON.stringify({today:today(),tasks:pick(s.tasks,({id,title,due,status,area})=>({id,title:title.slice(0,160),due,status,area}),20),events:pick(s.events,({id,title,date,endDate,weekdays,startTime,endTime})=>({id,title:title.slice(0,160),date,endDate,weekdays,startTime,endTime}),16),publications:pick(s.publications,({id,title,short,status})=>({id,title:(short||title).slice(0,160),status}),12)}).slice(0,9000);
+ const open=tasksSorted(s.tasks.filter(t=>!isDone(t))),done=s.tasks.filter(isDone).sort((a,b)=>(b.completedAt||'').localeCompare(a.completedAt||''));
+ const build=(n,m)=>JSON.stringify({today:today(),tasks:pick(open,({id,title,due,status,area,priority,detail})=>({id,title:title.slice(0,160),due,status,area,priority,...(m&&detail?{detail:detail.slice(0,m)}:{})}),n),completedTasks:pick(done,({id,title,completedAt})=>({id,title:title.slice(0,100),completedAt}),10),events:pick(s.events,({id,title,date,endDate,weekdays,startTime,endTime})=>({id,title:title.slice(0,160),date,endDate,weekdays,startTime,endTime}),16),publications:pick(s.publications,({id,title,short,status})=>({id,title:(short||title).slice(0,160),status}),30)});
+ // Metin ortadan kesilmez; sığmazsa önce açıklamalar, sonra uzak tarihli işler çıkar.
+ let out='';for(const [n,m] of [[80,140],[80,0],[40,0],[15,0]]){out=build(n,m);if(out.length<=24000)break}
+ return out
 }
 const actionSpec='Türler ve alanlar: add_task(title,due,area,priority); update_task(id,title,due,status,area,priority,detail); remove_task(id); add_event(title,date,type,startTime,endTime,notes); update_event(id,title,date,type,startTime,endTime,notes); remove_event(id); add_note(title,body); publication_status(id,status). Her işlemde "kind" alanı tür adı. priority sayıdır: 1 yüksek, 2 orta, 3 düşük. Saat SS:DD. Tarihler YYYY-MM-DD; görev due boş olabilir, etkinlik date zorunlu. Alanlar: Doktora, Yayın, Yabancı dil, ALES, Akademik profil, Diğer. Görev durumları: Yapılacak, Devam ediyor, Beklemede, Tamamlandı. Etkinlik türleri: Kurs, Toplantı, Danışman, Kongre, Kişisel, Diğer. Birden çok istek varsa tümünü yaz. Takvime ekle = add_event. Kaldırma açıkça istenmişse doğru mevcut id ile remove_task/remove_event. Belirsizlikte {"actions":[],"question":"tek net soru"}; tarih veya id uydurma. Düzenlemede yalnızca istenen alanlar. Tekrarlı etkinlik serisinin tamamı silinmeden önce kapsamı netleştir. Puan/ayar değiştirme.';
 // Önceki mesajlar yalnız "bunları ekle" gibi göndermeleri anlamak için verilir.
-const talkText=rows=>rows.map(m=>(m.role==='user'?'KULLANICI'+(m.at?' ('+m.at+')':''):'DANIŞMAN')+': '+String(m.content).slice(0,1500)).join('\n').slice(-24000);
+const talkText=rows=>rows.map(m=>(m.role==='user'?'KULLANICI'+(m.at?' ('+m.at+')':''):'DANIŞMAN')+': '+String(m.content).slice(0,m.role==='user'?4000:1500)).join('\n').slice(-40000);
 function actionPrompt(raw,prior=[]){
  return (prior.length?'Önceki konuşma (yalnız bağlam):\n'+talkText(prior)+'\n\n':'')+'İstek: '+raw+'\nUygulama için sadece JSON önerisi üret: {"actions":[...],"question":""}. Gerçek kayıtları uygulama önizleyip kaydeder. '+actionSpec;
 }
@@ -1049,7 +1102,7 @@ async function offerAction(result,raw,extra={}){
  actionClarification=null;
  if(autoSaves(p.ops))return await replySaved('',p.ops,raw,extra,p.messages);
  addPreview(p,raw);
- localThread.push({role:'assistant',content:'İstediğin değişikliği hazırladım. Henüz kaydedilmedi: sohbetin altındaki kutuda '+(p.ops.some(o=>o.kind==='assistant_remove')?'“Değişiklikleri kaydet ve kaldır”':'Kaydet')+' düğmesine bas.',...extra});localPending='';currentAction='';localBusy=false;localStatus='';render();localPaint();
+ talkPush({role:'assistant',content:'İstediğin değişikliği hazırladım. Henüz kaydedilmedi: sohbetin altındaki kutuda '+(p.ops.some(o=>o.kind==='assistant_remove')?'“Değişiklikleri kaydet ve kaldır”':'Kaydet')+' düğmesine bas.',...extra});localPending='';currentAction='';localBusy=false;localStatus='';render();localPaint();
  }catch(e){finishReply('Herhangi bir kayıt değişmedi. '+(e instanceof SyntaxError?'Model geçerli bir işlem önerisi üretmedi. İsteği daha açık yaz.':e.message),extra)}
 }
 const isDateQuestion=q=>/hangi gun|hangi tarih|tarihi hangi|tarih nedir|tarih ne zaman|tarihi yaz|tarihini yaz|ne zaman (?:olacak|yapilacak)/i.test(actionText(q));
@@ -1081,7 +1134,8 @@ function actionRequest(raw){
 
 // Bulut katmanı: Akademik Rota'nın kendi Supabase projesi (şema: supabase/sema.sql).
 //   docs rota/durum          → {app,at,state}; satırın "version" değeri uygulamanın revision değeridir
-//   docs rota-gecmis/s0..s19 → son 20 sürüm (sıkıştırılmış), g0..g9 → önceki günlerin son hâli
+//   docs rota-gecmis/s0..s19 → son 20 sürüm (sıkıştırılmış), g0..g9 → önceki günlerin, a1..a12 → önceki ayların son hâli
+//   docs sohbet/son          → danışman sohbetinin son mesajları (bkz. free.js)
 //   ai_jobs                  → yapay zekâ kuyruğu; Mac'teki Akademik Rota programı (isci/isci.mjs) OmniRoute ile yanıtlar
 // Geçmiş sabit yuvalara yazılır: yer büyümez ve silme olayı üretmez.
 const HIST_RECENT=20,HIST_DAYS=10;
@@ -1132,6 +1186,7 @@ async function cloudHistory(prev){
  // Günün ilk değişikliğinde, önceki günün son hâli ayrıca saklanır.
  const day=cloudDay(data.at);
  if(day!==cloudDay(Date.now()))jobs.push(put('g'+Math.floor(Date.parse(day)/86400000)%HIST_DAYS));
+ if(day.slice(0,7)!==cloudDay(Date.now()).slice(0,7))jobs.push(put('a'+Number(day.slice(5,7))));
  await Promise.all(jobs)
 }
 async function cloudWrite(state,rev){
@@ -1208,8 +1263,34 @@ async function aiChat(messages,context,signal,extra='',limit=330000){
 const gate=(title,body)=>{$('#app').innerHTML='<div class="loading gate"><img class="brandmark" src="brand.svg" alt="Akademik Rota logosu" width="42" height="42"><h2>'+h(title)+'</h2>'+body+'<p id="gateMsg" role="alert"></p></div>'};
 const gateSay=t=>{const m=$('#gateMsg');if(m)m.textContent=t};
 function loginScreen(msg=''){
- gate('Akademik Rota','<p>Akademik Rota için belirlediğin e-posta ve şifreyle giriş yap.</p><form id="loginForm"><label for="loginMail">E-posta</label><input id="loginMail" type="email" autocomplete="username" required><label for="loginPass">Şifre</label><input id="loginPass" type="password" autocomplete="current-password" required><button class="btn primary">Giriş yap</button></form>');
+ gate('Akademik Rota','<p>Akademik Rota için belirlediğin e-posta ve şifreyle giriş yap.</p><form id="loginForm"><label for="loginMail">E-posta</label><input id="loginMail" type="email" autocomplete="username" required><label for="loginPass">Şifre</label><input id="loginPass" type="password" autocomplete="current-password" required><button class="btn primary">Giriş yap</button></form><button class="btn linkBtn" type="button" id="forgotPass">Şifremi unuttum</button>');
  gateSay(msg)
+}
+// ---- Şifre ----
+const PASS_MIN=10,passNote='Şifre değişince öteki cihazlarında ve Windows’taki yardımcı programda yeniden giriş yapman gerekir.';
+const passFields='<label for="pass1">Yeni şifre (en az '+PASS_MIN+' karakter)</label><input id="pass1" type="password" autocomplete="new-password" minlength="'+PASS_MIN+'" required><label for="pass2">Yeni şifre (tekrar)</label><input id="pass2" type="password" autocomplete="new-password" required>';
+function forgotScreen(mail=''){
+ gate('Şifreni sıfırla','<p>Hesabının e-postasını yaz. Yeni şifre belirleyeceğin bağlantıyı gönderelim.</p><form id="forgotForm"><label for="forgotMail">E-posta</label><input id="forgotMail" type="email" autocomplete="username" required value="'+h(mail)+'"><button class="btn primary">Bağlantı gönder</button></form><button class="btn linkBtn" type="button" id="backLogin">Girişe dön</button>')
+}
+function passScreen(){gate('Yeni şifreni belirle','<p>'+passNote+'</p><form id="passForm">'+passFields+'<button class="btn primary">Şifreyi kaydet</button></form>')}
+function passDialog(){
+ const d=$('#dialog');d.innerHTML='<div class="dialog-header"><h2>Şifremi değiştir</h2>'+btn('Kapat','close-dialog','','icon')+'</div><p class="sub">'+passNote+'</p><form id="passForm" class="passForm">'+passFields+'<p id="passMsg" role="alert"></p><div class="dialog-footer"><button class="btn primary">Şifreyi kaydet</button></div></form>';d.showModal()
+}
+async function setPass(form){
+ const say=t=>{const m=$('#passMsg')||$('#gateMsg');if(m)m.textContent=t},a=$('#pass1').value,b=form.querySelector('button.primary');
+ if(a.length<PASS_MIN)return say('Şifre en az '+PASS_MIN+' karakter olmalı.');
+ if(a!==$('#pass2').value)return say('İki şifre aynı değil.');
+ b.disabled=true;say('Kaydediliyor…');
+ const {error}=await sb.auth.updateUser({password:a}).catch(e=>({error:e}));
+ b.disabled=false;
+ if(error)return say(/different from the old/i.test(error.message)?'Yeni şifre eskisiyle aynı olamaz.':/weak|at least/i.test(error.message)?'Bu şifre zayıf bulundu. Daha uzun bir şifre dene.':/reauth|nonce|session/i.test(error.message)?'Oturumun eski. Çıkış yapıp yeniden gir ve tekrar dene.':'Şifre değiştirilemedi: '+error.message);
+ if(form.closest('dialog'))$('#dialog').close();else await openCloud();
+ notify('Şifren değişti.')
+}
+// E-postadaki bağlantı sayfayı adresin sonunda oturum bilgisiyle açar; bilgi okunur okunmaz adresten silinir.
+function recoveryLink(){
+ const p=new URLSearchParams((location.hash||'').slice(1));if(!p.has('access_token')&&!p.has('error'))return null;
+ history.replaceState(null,'',location.pathname+location.search);return p
 }
 function firstRun(){
  gate('Kayıtların henüz buluta alınmadı','<p>Eski uygulamadan indirdiğin JSON yedeğini seç. Kayıtların yalnızca senin hesabına yüklenir.</p><label class="btn primary" for="firstFile">Yedek dosyasını seç</label><input id="firstFile" class="visually-hidden" type="file" accept="application/json,.json">')
@@ -1223,6 +1304,14 @@ async function openCloud(){
  }
 }
 async function startCloud(){
+ const link=recoveryLink();
+ if(link){
+  const old='Bağlantının süresi dolmuş ya da daha önce kullanılmış. “Şifremi unuttum” ile yenisini iste.';
+  if(link.get('type')!=='recovery'||!link.get('access_token'))return loginScreen(old);
+  const {data,error}=await sb.auth.setSession({access_token:link.get('access_token'),refresh_token:link.get('refresh_token')||''}).catch(e=>({error:e}));
+  if(error||!data?.user)return loginScreen(old);
+  cloudUser=data.user;return passScreen()
+ }
  const {data,error}=await sb.auth.getSession();
  cloudUser=data?.session?.user||null;
  // Çevrimdışıyken oturum yenilenemez; bu cihazda kopya varsa yine de açılır.
@@ -1236,6 +1325,12 @@ async function signOutCloud(){
  await sb.auth.signOut({scope:'local'}).catch(()=>{});location.reload()
 }
 document.addEventListener('submit',async e=>{
+ if(e.target.id==='passForm'){e.preventDefault();return setPass(e.target)}
+ if(e.target.id==='forgotForm'){
+  e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;gateSay('Gönderiliyor…');
+  const {error}=await sb.auth.resetPasswordForEmail($('#forgotMail').value.trim(),{redirectTo:location.origin+location.pathname}).catch(x=>({error:x}));
+  b.disabled=false;return gateSay(!error?'Bu adres kayıtlıysa bağlantı gönderildi. Gelen kutunu ve istenmeyenleri kontrol et; bağlantıyı bu cihazda aç.':/rate limit|seconds/i.test(error.message)?'Çok sık istendi. Bir saat sonra yeniden dene.':'Gönderilemedi: '+error.message)
+ }
  if(e.target.id!=='loginForm')return;
  e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;gateSay('Giriş yapılıyor…');
  const {data,error}=await sb.auth.signInWithPassword({email:$('#loginMail').value.trim(),password:$('#loginPass').value});
@@ -1247,7 +1342,7 @@ document.addEventListener('change',async e=>{
  try{gateSay('Yükleniyor…');await getJSON('state',{state:check(migrate(JSON.parse(await e.target.files[0].text()))),revision:0});await openCloud()}
  catch(x){gateSay(x instanceof SyntaxError?'Bu dosya bir Akademik Rota yedeği değil.':x.message);e.target.value=''}
 });
-document.addEventListener('click',e=>{if(e.target.id==='gateRetry')location.reload();if(e.target.closest('[data-act="signOut"]'))signOutCloud()});
+document.addEventListener('click',e=>{if(e.target.id==='gateRetry')location.reload();if(e.target.id==='forgotPass')forgotScreen($('#loginMail')?.value);if(e.target.id==='backLogin')loginScreen();if(state&&e.target.closest('[data-act="changePass"]'))passDialog();if(e.target.closest('[data-act="signOut"]'))signOutCloud()});
 
 // Akademik asistan: yapay zekâ kuyruğu; bilgisayarlar kapalıysa kayıtlardan yanıt.
 let currentAction='',localThread=[],localStatus='',localBusy=false,localPending='';
@@ -1262,9 +1357,9 @@ function localFacts(){
 }
 function deskContext(){
  const s=state.settings,a=derive(state,today());
- return JSON.stringify({kritikEşik:poolText(),aşama:a.phase.title,koşullar:a.requirements.map(r=>[r.title,r.value,r.goal]),bireyselDakika:a.weeklyIndividualMinutes,dersDakika:a.weeklyCourseMinutes,tarih:today(),hedef:s.target,tez:s.thesisTopic,öncelikler:s.notes,özet:localFacts(),doktora:state.milestones.map(m=>[m.title,m.status,m.date]),sınavlar:state.examDates.map(x=>[x.title,x.date,x.registration,x.status]),yayınlar:state.publications.slice(0,30).map(p=>[p.short||p.title,p.status,p.index,p.rank,p.authors]),görevler:active().slice(0,15).map(t=>[t.title,t.due,t.status])})
+ return JSON.stringify({atamaKoşulları:poolText(),aşama:a.phase.title,hedefPuanlar:a.requirements.map(r=>[r.title,r.value,r.goal]),bireyselDakika:a.weeklyIndividualMinutes,dersDakika:a.weeklyCourseMinutes,tarih:today(),hedef:s.target,tez:s.thesisTopic,öncelikler:s.notes,özet:localFacts(),doktora:state.milestones.map(m=>[m.title,m.status,m.date]),sınavlar:state.examDates.map(examReg).map(x=>[x.title,x.date,'başvuru '+(x.registrationStart?x.registrationStart+' / '+x.registrationEnd:x.registration||'girilmedi'),x.status]),sınavSonuçları:state.examResults.slice(-12).map(x=>[x.exam,x.kind,x.date||'tarihsiz',x.score,x.valid?'geçerli':'geçersiz']),puanlar:{belgeli:totalScore('verified'),şuAnTahmini:totalScore('published'),hepsiTamamlanırsa:totalScore('all')},yayınlar:state.publications.slice(0,50).map(p=>[p.short||p.title,p.type,p.status,p.index,'yazar '+p.rank+'/'+p.authors,p.year,p.eligible?pubScore(p)+' puan':'puansız',p.journal,(p.detail||'').slice(0,160)]),projelerVeDiğerPuanlar:state.extraPoints.slice(0,40).map(x=>[x.title,x.type,x.points+' puan',x.verified?'belgeli':'belgesiz',(x.detail||'').slice(0,160)]),hedefler:state.goals.filter(x=>!isDone(x)).map(x=>[x.title,x.due||'tarihsiz',x.status,(x.detail||'').slice(0,160)]),notlar:[...state.notes].sort((x,y)=>y.date.localeCompare(x.date)).slice(0,12).map(x=>[x.date,x.title,x.body.slice(0,500)]),takvim60Gün:calendarItems(state,today(),addDays(today(),60)).filter(v=>v.k!=='tasks'&&!v.done).slice(0,40).map(v=>[v.date,v.x.startTime||'',v.label.trim()])})
 }
-const starterQuestions=['Kritik eşiğim nedir?','Haftamı değerlendir','Bugün neye odaklanayım?','Sınavlara nasıl çalışayım?','Yayınlarımı sırala'];
+const starterQuestions=['Atama koşullarım ne durumda?','Haftamı değerlendir','Bugün neye odaklanayım?','Sınavlara nasıl çalışayım?','Yayınlarımı sırala'];
 // Yanıttaki kalın yazı, başlık ve madde işaretleri biçimlenir. Önce h() ile kaçırılır, yani yanıttan sayfaya kod giremez.
 function answerHTML(t){
  return h(t).split('\n').map(l=>l.replace(/^\s*#{1,6}\s+(.+)$/,(_,x)=>'<b>'+x.replace(/\*\*/g,'')+'</b>').replace(/^(\s*)[-*]\s+(?=\S)/,'$1• ').replace(/\*\*(\S(?:.*?\S)?)\*\*/g,'<b>$1</b>').replace(/`([^`]+)`/g,'$1')).join('\n')
@@ -1279,7 +1374,9 @@ function savedUI(m){
  return '<div class="savedNote"><b>'+(m.undone?'Geri alındı':'✓ Kaydedildi')+'</b><ul>'+m.saved.map(x=>'<li>'+h(x)+'</li>').join('')+'</ul>'+(m.undone||!m.batch?'':btn('Geri al','undoSaved:'+m.batch,'','secondary'))+'</div>'
 }
 function localUI(){
- return '<div id="localPanel">'+aiLine()+'<div class="dailyOptions">'+starterQuestions.map((t,i)=>btn(t,'summary'+i,'','secondary')).join('')+'</div><div id="localTalk" aria-live="polite">'+localThread.map(m=>'<div class="message '+(m.role==='user'?'user':'')+'"><small>'+(m.role==='user'?'Sen':m.model?'Yapay zekâ · '+h(m.model):'Kayıtlardan')+'</small>'+(m.role==='assistant'?answerHTML(m.content)+savedUI(m):h(m.content))+'</div>').join('')+'</div><p id="localNotice" role="status">'+h(localStatus)+'</p><div class="dailyOptions">'+(localBusy?btn('Durdur','localOff','','icon'):'')+(!localBusy&&!state.settings.noDesk&&localThread.some(m=>m.role==='user')?btn(COLLECT,'localCollect','check','secondary'):'')+(localThread.length?btn('Sohbeti temizle','localClear','','icon'):'')+'</div></div>'
+ // Ana sayfada yalnız son soru ve yanıtı görünür; tamamı danışman sayfasındadır.
+ const from=Math.max(0,localThread.findLastIndex(m=>m.role==='user')),shown=view==='dashboard'?localThread.slice(from):localThread,rest=localThread.length-shown.length;
+ return '<div id="localPanel">'+aiLine()+'<div class="dailyOptions starters">'+starterQuestions.map((t,i)=>btn(t,'summary'+i,'','secondary')).join('')+'</div><div id="localTalk" aria-live="polite">'+shown.map(m=>'<div class="message '+(m.role==='user'?'user':'')+'"><small>'+(m.role==='user'?'Sen':m.model?'Yapay zekâ · '+h(m.model):'Kayıtlardan')+'</small>'+(m.role==='assistant'?answerHTML(m.content)+savedUI(m):h(m.content))+'</div>').join('')+'</div><p id="localNotice" role="status">'+h(localStatus)+'</p><div class="dailyOptions">'+(localBusy?btn('Durdur','localOff','','icon'):localThread.at(-1)?.role==='user'?btn('Yanıtı yeniden iste','localRetry','refresh','secondary'):'')+(rest?btn('Sohbetin tamamı ('+localThread.length+')','chatOpen','','icon'):'')+(!localBusy&&!state.settings.noDesk&&localThread.some(m=>m.role==='user')?btn(COLLECT,'localCollect','check','secondary'):'')+(localThread.length?btn('Sohbeti temizle','localClear','','icon'):'')+'</div></div>'
 }
 function localPaint(){
  const p=$('#localPanel');if(!p)return;p.outerHTML=localUI();talkScroll()
@@ -1291,11 +1388,11 @@ function talkScroll(){
  if(localThread.at(-1)?.role==='assistant'&&s.offsetHeight>a.clientHeight)a.scrollTop+=s.getBoundingClientRect().top-a.getBoundingClientRect().top
 }
 function localStop(msg){
- if(localPending&&msg){dailyDraft=localPending;if($('#dailyForm input'))$('#dailyForm input').value=dailyDraft;if(localThread.at(-1)?.role==='user')localThread.pop()}
+ if(localPending&&msg){dailyDraft=localPending;if($('#dailyForm textarea'))$('#dailyForm textarea').value=dailyDraft;if(localThread.at(-1)?.role==='user'){chatGone.add(localThread.pop().id);chatSave()}}
  aiAbort?.abort();aiAbort=null;localBusy=false;localStatus=msg;localPending='';currentAction='';localPaint()
 }
 function finishReply(content,extra={},notice=''){
- localThread.push({role:'assistant',content,...extra});localPending='';currentAction='';localBusy=false;localStatus=notice;rememberTalk();localPaint()
+ talkPush({role:'assistant',content,...extra});localPending='';currentAction='';localBusy=false;localStatus=notice;rememberTalk();localPaint()
 }
 function recordFallback(reason=''){
  if(currentAction)return finishReply('Yapay zekâ şu anda yanıt vermediği için işlem önerisi hazırlanamadı. Kayıt değiştirilmedi. Görevler & ödevler bölümünden elle ekleyebilirsin.',{coach:true},reason);
@@ -1310,7 +1407,7 @@ function recordFallback(reason=''){
 }
 function planReply(raw){
  const q=plain(raw).replace(/[?!.]+$/,'').trim(),cfg=state.settings,p=dayPlan();
- if(/kritik esik|kritik esig|kadro|atanma/.test(q))return ['threshold',poolText()];
+ if(/kritik esik|kritik esig|kadro|atanma|atama kosul/.test(q))return ['threshold',poolText()];
  const prev=localThread.at(-2)?.topic;
  const next=p.fixed[0]||p.required[0]||p.suggest[0];
  const step=next?'Bugün ilk sırada “'+next.title+'” var.':'Bugün için öncelikli bir görev seçilmemiş.';
@@ -1337,9 +1434,36 @@ function planReply(raw){
  return ['papers',localFacts().points+'\n'+list.map(x=>x.short+' — '+x.status).join('\n')]
  }
 }
-function rememberTalk(){
- if(!state.settings.remember)return;
- localThread=localThread.slice(-30).map(x=>({...x,id:x.id||uid(),account:'bulut'}));state.chat=structuredClone(localThread);save('Sohbet')
+// Sohbet kayıtlardan ayrı bir satırda durur (docs sohbet/son): sürüm geçmişini doldurmaz, cihazlar arasında birleşir.
+const CHAT_MAX=40;
+let chatFrom=0,chatAt='',chatTimer,chatGone=new Set();
+const talkPush=m=>localThread.push({id:uid(),t:Date.now(),...m});
+const rememberTalk=()=>chatSave();
+function chatMerge(d){
+ chatFrom=Math.max(chatFrom,Number(d?.from)||0);
+ const all=new Map((Array.isArray(d?.messages)?d.messages:[]).filter(m=>m?.id&&typeof m.content==='string').map(m=>[m.id,m]));
+ for(const m of localThread){m.id??=uid();m.t??=Date.now();const o=all.get(m.id);all.set(m.id,{...o,...m,...(o?.undone?{undone:true}:{})})}
+ localThread=[...all.values()].filter(m=>m.t>chatFrom&&!chatGone.has(m.id)).sort((a,b)=>a.t-b.t).slice(-CHAT_MAX)
+}
+const chatRow=async()=>(await cloudRun(cloudDocs().select('data').eq('collection','sohbet').eq('id','son').limit(1)))[0]?.data;
+async function chatLoad(){
+ if(!state||state.settings.noRemember||!onlineR()||localBusy||document.hidden)return;
+ try{
+  const d=await chatRow();if(localBusy||d&&d.at===chatAt)return;
+  if(d)chatAt=d.at;else if(!localThread.length)localThread=state.chat.filter(x=>x.content).slice(-CHAT_MAX).map((x,i)=>({t:i+1,...x}));
+  const before=JSON.stringify(localThread);chatMerge(d);if(JSON.stringify(localThread)!==before)localPaint()
+ }catch(e){console.warn('Sohbet alınamadı:',e.message)}
+}
+function chatSave(){clearTimeout(chatTimer);chatTimer=setTimeout(chatPut,600)}
+async function chatPut(){
+ try{
+  if(!onlineR())return;
+  const off=state.settings.noRemember,d=await chatRow();if(off&&!d?.messages?.length)return;
+  const at=new Date().toISOString();
+  if(off)chatFrom=Date.now();else chatMerge(d);
+  await cloudRun(sb.rpc('docs_put',{p_col:'sohbet',p_id:'son',p_expect:null,p_data:{at,from:chatFrom,messages:off?[]:localThread.map(m=>({...m,content:m.content.slice(0,8000)}))}}));
+  chatAt=off?'':at
+ }catch(e){console.warn('Sohbet saklanamadı:',e.message)}
 }
 async function askCloud(ctrl){
  const action=currentAction;
@@ -1394,8 +1518,8 @@ function offerLoose(text,r,raw,model,claimed=false){
 }
 async function localAsk(raw,act=''){
  if(localBusy){notify('Yanıt hazırlanıyor. Yeni sorun kutuda bekliyor.');return}
- localThread.push({role:'user',content:raw,at:today()});localBusy=true;localPending=raw;currentAction=act;actionRevision=act?revision:null;
- if($('#dailyForm input')?.value?.trim()===raw){dailyDraft='';$('#dailyForm input').value=''}
+ talkPush({role:'user',content:raw,at:today()});chatSave();localBusy=true;localPending=raw;currentAction=act;actionRevision=act?revision:null;
+ if($('#dailyForm textarea')?.value?.trim()===raw){dailyDraft='';$('#dailyForm textarea').value=''}
  if(currentAction){
  if(saving&&!saveError){localStatus='Önceki kayıt tamamlanıyor…';localPaint();await saveChain;actionRevision=revision}
  if(!localBusy)return;
@@ -1415,12 +1539,14 @@ async function aiTick(){
  if(!state||state.settings.noDesk||document.hidden||localBusy||!onlineR()||!$('#localPanel'))return;
  const before=ai.online;await aiCheck();if(before!==ai.online&&!localBusy)localPaint()
 }
-setInterval(aiTick,60000);document.addEventListener('visibilitychange',aiTick);
+setInterval(aiTick,60000);document.addEventListener('visibilitychange',()=>{aiTick();chatLoad()});
 document.addEventListener('click',e=>{
  const a=e.target.closest('[data-act]')?.dataset.act||'';
  if(a==='aiCheck')aiCheck(true).then(localPaint);
  if(a==='localOff')localStop('Durduruldu.');
- if(a==='localClear'){actionClarification=null;if(localBusy)localStop('');localThread=[];localStatus='';rememberTalk();localPaint()}
+ if(a==='localClear'){actionClarification=null;if(localBusy)localStop('');localThread=[];chatFrom=Date.now();localStatus='';rememberTalk();localPaint()}
+ if(a==='localRetry'&&!localBusy&&localThread.at(-1)?.role==='user'){const m=localThread.pop();chatGone.add(m.id);localAsk(m.content)}
+ if(a==='chatOpen'){view='assistant';render();window.scrollTo(0,0)}
  if(a.startsWith('undoSaved:')){
   if(localBusy||saving||saveError)return notify('Önce kayıt durumunu kontrol et.');
   const b=a.slice(10),old=state;undoBatch(b);if(state!==old){for(const m of localThread)if(m.batch===b)m.undone=true;rememberTalk();localPaint()}
@@ -1432,6 +1558,8 @@ function routeMessage(raw){
  if(raw&&state.settings.noDaily)return localAsk(raw);
  if(!raw)return;
  if(localBusy||dailyBusy){notify('Önce mevcut işlemin tamamlanmasını bekle.');return}
+ // Uzun ya da çok satırlı metin tek cümlelik hızlı kayda sığmaz; bütünüyle danışmana gider.
+ if(raw.length>400||raw.split('\n').length>4)return localAsk(raw);
  const q=plain(raw);
  // Completed work remains a fast record even if the user appends a polite save request.
  if(!raw.includes('?')&&duration(q)>0&&/\b(?:calistim|cozdum|okudum|katildim|izledim)\b/.test(q)&&parseDaily(raw,state,today()).ops.length)return dailyAction('new',0,raw);
@@ -1541,6 +1669,7 @@ function undoDaily(s,log){
 }
 // Kayıtları hemen yapar. Sürüm geçmişine tek işlem olarak girer, tek düğmeyle geri alınır.
 async function saveOps(ops,raw){
+ raw=raw.slice(0,800);
  if(saving)await saveChain;
  if(saveError)return {error:'Kaydedilemedi: önceki kayıt tamamlanamadı, kayıt durumunu kontrol et.'};
  const last=state.daily.at(-1);
@@ -1558,8 +1687,8 @@ function dailyBox(){
  (list.length>1?'<details><summary>Önceki mesajlar</summary>'+list.slice(0,-1).reverse().map(show).join('')+'</details>':'')+
  '<div aria-live="polite">'+(last?show(last):'')+(ask?'<strong>'+h(ask.label)+'</strong><div class="dailyOptions">'+ask.options.map((o,i)=>btn(o.label,'pick:'+i,'','secondary')).join('')+btn('Bu adımı atla','skip')+'</div>':'')+
  (last?.batch?btn('Geri al','undo-day','','icon'):'')+'</div>'+
- localUI()+previewUI()+'<form id="dailyForm"><input aria-label="Mesaj" maxlength="800" required autocomplete="off" value="'+h(dailyDraft)+'" placeholder="Bugün neye odaklanmalıyım?"><button class="btn primary" '+(dailyBusy?'disabled':'')+'>'+ico('send')+' Gönder</button></form>'+
- '<small>'+(state.settings.askFirst?'Yazdığın iş, randevu ve gelişmeler için kayıt hazırlanır; Kaydet’e basınca eklenir.':'Yazdığın iş, randevu ve gelişmeler kendiliğinden kaydedilir; yanıtın altından geri alabilirsin.')+' Örnek: Cuma 14.00’te danışmanımla toplantım var. '+(state.settings.remember?'Son 30 mesaj hesabına kaydedilir.':'Sohbet geçmişi bu sekmede kalır.')+'</small></section>'
+ localUI()+previewUI()+'<form id="dailyForm"><textarea aria-label="Mesaj" rows="1" maxlength="8000" required placeholder="Bugün neye odaklanmalıyım?">'+h(dailyDraft)+'</textarea><button class="btn primary" '+(dailyBusy?'disabled':'')+'>'+ico('send')+' Gönder</button></form>'+
+ '<small>'+(state.settings.askFirst?'Yazdığın iş, randevu ve gelişmeler için kayıt hazırlanır; Kaydet’e basınca eklenir.':'Yazdığın iş, randevu ve gelişmeler kendiliğinden kaydedilir; yanıtın altından geri alabilirsin.')+' Örnek: Cuma 14.00’te danışmanımla toplantım var. '+(state.settings.noRemember?'Sohbet, sayfa yenilenince silinir.':'Son 40 mesaj hesabında saklanır.')+'</small></section>'
 }
 function previewUI(){
  if(!preview)return '';
@@ -1574,8 +1703,8 @@ async function dailyAction(cmd,i,raw){
  if(cmd==='new'){
  const p=parseDaily(raw,state,today());
  if(!preview&&!p.pending.length&&autoSaves(p.ops)){
- dailyDraft='';const box=$('#dailyForm input');if(box)box.value='';
- localThread.push({role:'user',content:raw,at:today()});localBusy=true;localPaint();return replySaved('',p.ops,raw,{coach:true},p.messages)
+ dailyDraft='';const box=$('#dailyForm textarea');if(box)box.value='';
+ talkPush({role:'user',content:raw,at:today()});localBusy=true;localPaint();return replySaved('',p.ops,raw,{coach:true},p.messages)
  }
  addPreview(p,raw);render();return
  }
@@ -1595,12 +1724,14 @@ async function dailyAction(cmd,i,raw){
  const next=structuredClone(state);try{applyDaily(next,preview.ops,log);delete log.undo;next.daily.push(log);next.daily=next.daily.slice(-30);check(next)}catch(e){preview=null;render();return notify(e.message)}state=next;
  const assistant=preview.ops.some(x=>x.kind.startsWith('assistant_'))||localThread.at(-1)?.content?.startsWith('İstediğin değişikliği hazırladım.');
  preview=null;dailyDraft='';dailyBusy=true;
- if(assistant&&state.settings.remember){localThread=localThread.slice(-30).map(x=>({...x,id:x.id||uid(),account:'bulut'}));state.chat=structuredClone(localThread)}
  const ok=await save('Mesaj');dailyBusy=false;render();
  if(assistant){localStatus=ok?(pendingR?'İşlem cihazına kaydedildi, çevrimiçi olunca eşitlenecek.':'İşlem kaydedildi. Üstteki Geri al düğmesiyle geri alabilirsin.'):'Kayıt tamamlanamadı. Kayıt durumunu kontrol et.';localPaint()}
 }
-document.addEventListener('input',e=>{if(e.target.matches('#dailyForm input'))dailyDraft=e.target.value});
-document.addEventListener('submit',e=>{if(e.target.id==='dailyForm'){e.preventDefault();routeMessage(e.target.querySelector('input').value.trim())}});
+document.addEventListener('input',e=>{if(e.target.matches('#dailyForm textarea')){dailyDraft=e.target.value;growBox()}});
+// Kutu yazdıkça büyür. Bilgisayarda Enter gönderir, Shift+Enter satır açar; telefonda Enter satır açar.
+function growBox(){const x=$('#dailyForm textarea');if(!x?.style)return;x.style.height='auto';x.style.height=Math.min(x.scrollHeight+2,innerHeight*.4)+'px'}
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.shiftKey||e.isComposing||!e.target.matches?.('#dailyForm textarea')||matchMedia('(pointer:coarse)').matches)return;e.preventDefault();e.target.form.requestSubmit()});
+document.addEventListener('submit',e=>{if(e.target.id==='dailyForm'){e.preventDefault();routeMessage(e.target.querySelector('textarea').value.trim())}});
 document.addEventListener('click',e=>{if(dailyBusy){e.stopImmediatePropagation();e.preventDefault();return}let [cmd,i]=(e.target.closest('[data-act]')?.dataset.act||'').split(':');if(['pick','skip','undo-day','acceptDay','cancelDay','dropOp'].includes(cmd))dailyAction(cmd,Number(i))},true);
 
 'use strict';
@@ -1635,7 +1766,14 @@ const icons={
  search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>', refresh:'<path d="M20 8a8 8 0 1 0 0 8M20 3v5h-5"/>',send:'<path d="m3 3 18 9-18 9 4-9zM7 12h14"/>',file:'<path d="M5 3h9l5 5v13H5zM14 3v5h5"/>'
 };
 const ico=(k)=>'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(icons[k]||icons.note)+'</svg>';
-const nav=[['dashboard','Genel bakış','dashboard'],['goals','Hedefler ve öncelikler','target'],['tasks','Görevler & ödevler','tasks'],['calendar','Takvim','calendar'],['doctorate','Doktora','graduation'],['publications','Yayınlar & puanlar','book'],['exams','ALES & YÖKDİL','target'],['study','Çalışma günlüğü','clock'],['review','Haftalık değerlendirme','chart'],['motivation','Motivasyonum','spark'],['notes','Notlar & fikirler','note'],['assistant','Kariyer danışmanı','spark'],['settings','Ayarlar & yedek','settings']];
+const nav=[['dashboard','Genel bakış','dashboard'],['tasks','Görevler & ödevler','tasks'],['goals','Hedefler ve öncelikler','target'],['calendar','Takvim','calendar'],['assistant','Kariyer danışmanı','spark'],['doctorate','Doktora','graduation'],['publications','Yayınlar & puanlar','book'],['threshold','Atama koşulları','check'],['career','Aşamalar ve hedefler','target'],['dossier','Başvuru dosyası','file'],['exams','ALES & YÖKDİL','target'],['study','Çalışma günlüğü','clock'],['review','Haftalık değerlendirme','chart'],['motivation','Motivasyonum','spark'],['notes','Notlar & fikirler','note'],['settings','Ayarlar & yedek','settings'],['health','Sistem sağlığı','settings']];
+// Yakın konular menüde tek satırdır; öteki sayfalar üstteki sekmelerden açılır.
+const tabGroups=[['tasks','goals'],['threshold','career','dossier'],['study','review','motivation'],['settings','health']];
+const navNames={tasks:'Görevler & hedefler',settings:'Ayarlar'},navLabels={dashboard:'GENEL',doctorate:'AKADEMİK',study:'ÇALIŞMA'};
+const tabGroup=v=>tabGroups.find(g=>g.includes(v))||[v];
+const pageTabs=v=>{const g=tabGroup(v);return g.length<2?'':'<div class="tabs pageTabs">'+g.map(k=>'<button type="button" class="tab '+(k===v?'active':'')+'"'+(k===v?' aria-current="page"':'')+' data-act="nav:'+k+'">'+h(nav.find(n=>n[0]===k)[1])+'</button>').join('')+'</div>'};
+const smallScreen=()=>typeof matchMedia==='function'&&matchMedia('(max-width:760px)').matches;
+const val=v=>v===''||v==null?'—':v;
 const filter={tasks:{q:'',area:'Tümü',status:'Aktif'},publications:{q:'',status:'Tümü',type:'Tümü'},study:{area:'Tümü'},exam:'Tümü'};
 let state=null,revision=0,aiEnabled=false,view='dashboard',saving=false,saveError=false,toastT,saveChain=Promise.resolve(),week=startWeek(today()),busyAI=false;
 const isDone=x=>x.status==='Tamamlandı';
@@ -1678,7 +1816,8 @@ function plan(w=week){
  if(a&&a.score>=state.settings.alesGoal&&base.ALES){base.Doktora=(base.Doktora||0)+base.ALES;delete base.ALES}
  let factor=state.settings.weeklyHours/(Object.values(base).reduce((a,b)=>a+b,0)||1);return Object.fromEntries(Object.entries(base).map(([k,v])=>[k,v*factor]))
 }
-function tasksSorted(list){return [...list].sort((a,b)=>(isDone(a)-isDone(b))||(Number(a.priority)-Number(b.priority))||((a.due||'9999').localeCompare(b.due||'9999')))}
+// Önce tarihi yakın olan; aynı günde önceliği yüksek olan. Tarihsiz işler sonda.
+function tasksSorted(list){return [...list].sort((a,b)=>(isDone(a)-isDone(b))||((a.due||'9999').localeCompare(b.due||'9999'))||(Number(a.priority)-Number(b.priority)))}
  const active=()=>tasksSorted(state.tasks.filter(t=>!isDone(t)&&t.status!=='Beklemede'));
 const nearTasks=()=>active().filter(t=>t.due&&t.due<=addDays(today(),21));
 function deadlineText(s){if(!s)return 'Tarih yok';const d=diff(s);return d<0?Math.abs(d)+' gün geçti':d===0?'Bugün':d===1?'Yarın':dateFmt(s)}
@@ -1686,28 +1825,35 @@ function taskRow(t){return '<div class="taskrow"><button aria-label="'+(isDone(t
 function dateBox(d){return '<div class="datebox"><strong>'+h(d?dateObj(d).getDate():'—')+'</strong><small>'+h(d?dateObj(d).toLocaleDateString('tr-TR',{month:'short'}):'—')+'</small></div>'}
 function events(){return [...state.examDates.map(x=>({...x,kind:'Sınav',area:x.exam})),...state.milestones.map(x=>({...x,kind:'Doktora',area:'Doktora'})),...active().filter(t=>t.due).map(x=>({...x,date:x.due,kind:'Görev'}))].filter(x=>x.date>=today()&&!isDone(x)).sort((a,b)=>a.date.localeCompare(b.date))}
 function eventRow(ev){let kind=ev.kind==='Sınav'?'examDates':ev.kind==='Görev'?'tasks':'milestones';return '<div class="calendarrow clickable" data-act="edit:'+kind+':'+h(ev.id)+'">'+dateBox(ev.date)+'<div class="grow"><b>'+h(ev.title)+'</b><small>'+h(ev.area)+' · '+h(dateFmt(ev.date))+'</small></div>'+chip(ev.status)+'</div>'}
-function weekChart(w=week){const ss=weeklySessions(w), values=Array.from({length:7},(_,i)=>minSum(ss.filter(s=>s.date===addDays(w,i)))/60);let max=Math.max(6,...values);return '<div class="weekdays">'+values.map((v,i)=>'<div class="daycol"><b>'+fmt(v)+'s</b><div class="barzone"><div class="bar '+(v===0?'zero':'')+'" style="height:'+Math.max(3,v/max*100)+'%"></div></div><span>'+['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'][i]+'</span></div>').join('')+'</div>'}
+function weekChart(w=week){const ss=weeklySessions(w), values=Array.from({length:7},(_,i)=>minSum(ss.filter(s=>s.date===addDays(w,i)))/60);let max=Math.max(6,...values);return '<div class="weekdays">'+values.map((v,i)=>'<div class="daycol"><b>'+(v?fmt(v)+' sa':'—')+'</b><div class="barzone"><div class="bar '+(v===0?'zero':'')+'" style="height:'+Math.max(3,v/max*100)+'%"></div></div><span>'+['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'][i]+'</span></div>').join('')+'</div>'}
 function weekNav(){return '<div class="pillbar">'+btn('Önceki','week:-1','','icon')+'<span class="small">'+h(dateFmt(week))+' – '+h(dateFmt(addDays(week,6)))+'</span>'+btn('Sonraki','week:1','','icon')+btn('Bu hafta','week:0','','icon')+'</div>'}
 function allocations(w=week){let ss=weeklySessions(w),p=plan(w);const ks=[...new Set([...Object.keys(p),...ss.map(s=>s.area)])];return '<div class="chartstack">'+ks.map(k=>{let dur=minSum(ss.filter(s=>s.area===k))/60,goal=p[k]||0;return '<div class="allocation"><span>'+h(k)+'</span>'+progress(dur,goal||Math.max(1,dur),colors[k])+'<span class="num">'+fmt(dur)+'/'+fmt(goal)+'</span></div>'}).join('')+'</div>'}
 function dashboardQuick(){
  const actions=[['Süre kaydet','add:sessions','clock'],[state.timer?'Sayaca dön':'Odaklan','nav:study','play'],['Deneme / sonuç','add:examResults','target'],['Not ekle','add:notes','note'],['Yayın güncelle','nav:publications','book']];
  return '<section class="card dashQuick" aria-label="Hızlı işlemler"><div class="dashQuickLabel"><h2>Hızlı işlemler</h2><small>Tek tıkla kaydet ve devam et.</small></div><div class="dashQuickActions">'+actions.map(([label,act,icon])=>btn(label,act,icon,'secondary')).join('')+'</div></section>';
 }
+// Sıradaki sınav işi: başvuru açılmadıysa başlangıcı, açıksa son günü, başvurulduysa ya da dönem geçtiyse sınav günü.
+function nextExamStep(d=today()){
+ const steps=state.examDates.map(examReg).filter(x=>!isDone(x)&&x.status!=='İptal').flatMap(x=>{
+  const reg=x.status!=='Başvuruldu'&&x.registrationEnd>=d?(x.registrationStart>d?[{x,date:x.registrationStart,title:x.title+' başvurusu',note:'başlıyor'}]:[{x,date:x.registrationEnd,title:x.title+' başvurusu açık',note:'son gün'}]):[];
+  return [...reg,...(x.date>=d?[{x,date:x.date,title:x.title,note:''}]:[])]});
+ return steps.sort((a,b)=>a.date.localeCompare(b.date))[0]
+}
 function dashboardCritical(d=today()){
  const t=thresholdR(state,d),upcoming=rows=>rows.filter(x=>validDate(x.date)&&x.date>=d&&!isDone(x)&&x.status!=='İptal').sort((a,b)=>a.date.localeCompare(b.date))[0];
- const phd=upcoming(state.milestones),exam=upcoming(state.examDates),when=x=>x?dateFmt(x.date)+' · '+(diff(x.date,d)===0?'Bugün':diff(x.date,d)+' gün kaldı'):'Tarih ekle';
+ const phd=upcoming(state.milestones),exam=nextExamStep(d),when=x=>x?dateFmt(x.date)+' · '+(diff(x.date,d)===0?'Bugün':diff(x.date,d)+' gün kaldı'):'Tarih ekle';
  const item=(label,title,detail,icon,act,cls='')=>'<button class="dashCriticalItem '+cls+'" data-act="'+h(act)+'" type="button"><span class="dashCriticalIcon">'+ico(icon)+'</span><span class="dashCriticalText"><small>'+h(label)+'</small><b>'+h(title)+'</b><span>'+h(detail)+'</span></span></button>';
- return '<section class="dashCritical" aria-label="Kritik takip">'+item('Atama koşulları',t.done+' / '+t.rows.length+' tamamlandı',t.missing[0]?.[0]||'Koşulları gözden geçir','target','nav:threshold','dashThreshold')+item('Sıradaki doktora aşaması',phd?.title||'Yeni aşama planla',when(phd),'graduation',phd?'edit:milestones:'+phd.id:'nav:doctorate')+item('Sıradaki sınav',exam?.title||'Sınav takvimi',when(exam),'calendar',exam?'edit:examDates:'+exam.id:'nav:exams')+'</section>';
+ return '<section class="dashCritical" aria-label="Kritik takip">'+item('Atama koşulları',t.done+' / '+t.rows.length+' tamamlandı',t.missing[0]?.[0]||'Koşulları gözden geçir','target','nav:threshold','dashThreshold')+item('Sıradaki doktora aşaması',phd?.title||'Yeni aşama planla',when(phd),'graduation',phd?'edit:milestones:'+phd.id:'nav:doctorate')+item('Sıradaki sınav işi',exam?.title||'Sınav takvimi',(exam?.note?exam.note+': ':'')+when(exam),'calendar',exam?'edit:examDates:'+exam.x.id:'nav:exams')+'</section>';
 }
 function dashboard(){
  const examA=official('ALES'),examL=official('YÖKDİL'),w=startWeek(today()),ss=weeklySessions(w),minutes=minSum(ss),goals=state.settings, day=dayPlan(),focus=active().filter(t=>!t.due||t.due>today()).filter(t=>t.pinDay!==today()&&!day.suggest.includes(t));
  const metricLink=(label,act,html)=>'<div class="dashMetricLink" aria-label="'+h(label)+'" data-act="'+h(act)+'">'+html+'</div>';
  const metrics='<div class="grid metrics dashMetrics">'+metricLink('Yabancı dil sonuçlarını aç','nav:exams',metric('Yabancı dil',examL?.score??'—',goals.languageGoal,examL?.score||0,examL&&examL.score>=goals.languageGoal?'Hedef tamamlandı':'Kritik hedef · geçerli sonuç','target','purple'))+metricLink('ALES sonuçlarını aç','nav:exams',metric('ALES Sözel',examA?.score??'—',goals.alesGoal,examA?.score||0,examA?'Geçerli sonuç':'Geçerli sonuç yok','target','amber'))+metricLink('Yayın ve puanlarını aç','nav:publications',metric('Makale puanı (tahmini)',articleScore('published'),goals.articleGoal,articleScore('published'),'Doğrulanan makale '+articleScore('verified')+' · toplam '+totalScore('verified')+' / '+goals.totalGoal,'book'))+metricLink('Çalışma günlüğünü aç','nav:study',metric('Bu hafta çalışma',fmt(minutes/60),goals.weeklyHours,minutes/60,'Canlı ders '+hours(minSum(courseSessions(w)))+' / '+fmt(goals.courseHours)+' sa','clock','blue'))+'</div>';
  return heading('Kişisel çalışma alanı','Merhaba, '+goals.name.split(' ').slice(0,2).join(' '),'',btn('Görev ekle','add:tasks','plus','primary'))+
- quoteCard(true)+todayHero()+dashboardQuick()+metrics+dashboardCritical()+proposalsUI()+dailyBox()+
+ quoteCard(true)+todayHero()+remindBanner()+proposalsUI()+dailyBox()+dashboardCritical()+dashboardQuick()+metrics+
  '<section class="card section">'+cardHead('Sıradaki işler','Bugünün listesinden sonraki görevler',btn('Tüm görevler','nav:tasks','','icon'))+(focus.length?focus.slice(0,5).map(taskRow).join(''):noData('Başka aktif görev yok.','check'))+'</section>'+
- '<div class="grid split section"><section class="card">'+cardHead('Haftalık ritim',dateFmt(w)+' – '+dateFmt(addDays(w,6)),btn('Haftayı incele','nav:review','','secondary'))+weekChart(w)+'<div class="statsline" style="margin-top:12px"><span class="legend"><i class="dot"></i> Gerçekleşen bireysel saat</span><span class="small num">'+hours(minutes)+' / '+fmt(goals.weeklyHours)+' saat</span></div></section><section class="card">'+cardHead('Haftalık odak','Plan ve gerçekleşen bireysel saat')+allocations(w)+'<div class="banner blue section">'+ico('info')+'<span>Mezuniyet yayını ve kadro koşulları ayrı kontrol edilir. Tahmini puanlar kanıtlanmış puan değildir.</span></div></section></div>'+
- '<div class="dashMaintenance">'+btn('Sistem sağlığı','nav:health','','icon')+(!goals.lastBackup||diff(today(),goals.lastBackup)>30?'<span>Güncel bir kopya sakla</span>'+btn('Yedek al','export','download','icon'):'')+'</div>';
+ '<details class="card section weekBox"'+(smallScreen()?'':' open')+'><summary>Bu haftanın ayrıntısı · '+hours(minutes)+' / '+fmt(goals.weeklyHours)+' saat</summary><div class="grid split section"><section class="card">'+cardHead('Haftalık ritim',dateFmt(w)+' – '+dateFmt(addDays(w,6)),btn('Haftayı incele','nav:review','','secondary'))+weekChart(w)+'<div class="statsline" style="margin-top:12px"><span class="legend"><i class="dot"></i> Gerçekleşen bireysel saat</span><span class="small num">'+hours(minutes)+' / '+fmt(goals.weeklyHours)+' saat</span></div></section><section class="card">'+cardHead('Haftalık odak','Plan ve gerçekleşen bireysel saat')+allocations(w)+'<div class="banner blue section">'+ico('info')+'<span>Mezuniyet yayını ve kadro koşulları ayrı kontrol edilir. Tahmini puanlar kanıtlanmış puan değildir.</span></div></section></div></details>'+
+ '<div class="dashMaintenance">'+btn('Sistem sağlığı','nav:health','','icon')+(!goals.lastBackup||diff(today(),goals.lastBackup)>14?'<span>'+(goals.lastBackup?'Son indirilen yedek '+diff(today(),goals.lastBackup)+' gün önce':'Henüz yedek indirilmedi')+'</span>'+btn('Yedek al','export','download','icon'):'')+'</div>';
 }
 function goalsPage(){return heading('Kariyer planı','Hedefler ve öncelikler','Hedeflerini sıraya koy, son tarihleri ve durumları güncelle.',btn('Hedef ekle','add:goals','plus','primary'))+'<div class="grid goal-grid">'+[...state.goals].sort((a,b)=>a.priority-b.priority).map(g=>'<article class="card goal" data-act="edit:goals:'+h(g.id)+'"><span class="goal-num">'+h(g.priority)+'</span><div class="grow"><div class="chips">'+chip(g.area,colors[g.area]||'')+chip(g.status)+'</div><h3>'+h(g.title)+'</h3><p>'+h(g.detail)+'</p><div class="meta">'+h(dateFmt(g.due))+'</div></div>'+ico('edit')+'</article>').join('')+'</div>'}
 function tasksPage(){const f=filter.tasks;let list=tasksSorted(state.tasks.filter(t=>(f.area==='Tümü'||t.area===f.area)&&(f.status==='Tümü'||(f.status==='Aktif'?!isDone(t)&&t.status!=='Beklemede':t.status===f.status))&&(!f.q||(t.title+' '+t.detail).toLocaleLowerCase('tr').includes(f.q.toLocaleLowerCase('tr')))));return heading('İş yönetimi','Görevler & ödevler','Doktora ödevlerini, makale işlemlerini ve günlük görevlerini birlikte takip et.',btn('Yeni görev','add:tasks','plus','primary'))+'<section class="card">'+cardHead('Görev listesi',list.length+' kayıt · '+state.tasks.filter(isDone).length+' tamamlandı')+'<div class="filterbar"><input id="taskSearch" placeholder="Görev ara…" value="'+h(f.q)+'" data-filter="tasks:q">'+selFilter('tasks:area',['Tümü',...areas],f.area)+selFilter('tasks:status',['Aktif','Tümü','Yapılacak','Devam ediyor','Beklemede','Tamamlandı'],f.status)+'</div>'+(list.length?list.map(taskRow).join(''):noData('Bu filtreye uygun görev yok.','tasks'))+'</section>'}
@@ -1717,20 +1863,20 @@ function publicationsPage(){
  const goal=state.settings, published=articleScore('published'),verified=articleScore('verified'),projected=articleScore('all');
  return heading('Akademik envanter','Yayınlar & puanlar','Her çalışmanın durumu, indeksi, yazar sırası ve akademik puan karşılığı.',btn('Yeni yayın','add:publications','plus','primary'))+
  '<div class="grid metrics">'+metric('Makale · yayımlanan',published,goal.articleGoal,published,'Tahmini, kategori teyidine tabi','book')+metric('Makale · doğrulanmış',verified,goal.articleGoal,verified,'Belgelendirildi olarak işaretlenen','check','blue')+metric('Makale · projeksiyon',projected,goal.articleGoal,projected,'Gelecekteki çalışmalar dahil','chart','purple')+metric('Toplam · doğrulanmış',totalScore('verified'),goal.totalGoal,totalScore('verified'),'Projeksiyon '+totalScore('all')+' · hedef '+goal.totalGoal,'target','amber')+'</div>'+
- section('Puan kuralları',h([goal.source||'Kaynak henüz doğrulanmadı',goal.version].filter(Boolean).join(' · '))+'<p>Katsayı önceliği: yayına özel, sorumlu yazar, yazar sırası, son olarak tahmini yazar sayısı indirimi. Bu bir atama kararı değildir.</p>'+btn('Katsayıları düzenle','edit:settings'))+
  '<section class="card section">'+cardHead('Yayın envanteri',ps.length+' kayıt · '+publications().filter(p=>p.type==='Makale'&&pubDone(p)).length+' yayımlanmış makale')+'<div class="filterbar"><input placeholder="Yayın, dergi veya indeks ara…" value="'+h(f.q)+'" data-filter="publications:q">'+selFilter('publications:type',['Tümü','Makale','Kitap bölümü','Bildiri','Diğer'],f.type)+selFilter('publications:status',['Tümü','Planlandı','Taslak','Hazırlanıyor','Yazım tamamlandı','Gönderildi','Hakemde','Revizyon','Kabul edildi','Yayımlandı','Sunuldu','Beklemede','Askıda'],f.status)+'</div>'+
- (ps.length?'<div class="tablewrap"><table><thead><tr><th>Çalışma</th><th>Durum</th><th>İndeks / hedef</th><th>Yazar</th><th>Puan*</th><th></th></tr></thead><tbody>'+ps.map(p=>'<tr class="clickable" data-act="edit:publications:'+h(p.id)+'"><td><b>'+h(p.short||p.title)+'</b><div class="subtitle">'+h(p.journal||p.type)+' · '+h(p.year)+'</div></td><td>'+chip(p.status)+'</td><td>'+h(p.index||'Belirsiz')+'</td><td>'+h(p.rank)+' / '+h(p.authors)+'</td><td><span class="num">'+h(p.eligible?pubScore(p):'—')+'</span><div class="subtitle">'+(p.verified?'Doğrulandı':p.eligible?'Tahmini':'Teyit gerekli')+'</div></td><td>'+ico('edit')+'</td></tr>').join('')+'</tbody></table></div>':noData('Filtreye uygun yayın yok.','book'))+'</section>'+
- '<section class="card section">'+cardHead('Diğer akademik puanlar','Proje, atıf, ödül, etkinlik ve diğer belgeler',btn('Puan kaydı ekle','add:extraPoints','plus','secondary'))+(state.extraPoints.length?'<div class="tablewrap"><table><thead><tr><th>Faaliyet</th><th>Tür</th><th>Puan</th><th>Durum</th></tr></thead><tbody>'+state.extraPoints.map(x=>'<tr class="clickable" data-act="edit:extraPoints:'+h(x.id)+'"><td>'+h(x.title)+'</td><td>'+h(x.type)+'</td><td class="num">'+h(x.points)+'</td><td>'+chip(x.verified?'Doğrulandı':'Teyit gerekli')+'</td></tr>').join('')+'</tbody></table></div>':noData('Doğrulanmış akademik faaliyet puanlarını burada ekleyebilirsin.','chart'))+'<p class="score-note">Kaynak: '+h(state.settings.source||'Teyit gerekli')+'.</p></section>'
+ (ps.length?'<div class="tablewrap"><table class="stack"><thead><tr><th>Çalışma</th><th>Durum</th><th>İndeks / hedef</th><th>Yazar</th><th>Puan*</th><th></th></tr></thead><tbody>'+ps.map(p=>'<tr class="clickable" data-act="edit:publications:'+h(p.id)+'"><td><b>'+h(p.short||p.title)+'</b><div class="subtitle">'+h(p.journal||p.type)+' · '+h(p.year)+'</div></td><td>'+chip(p.status)+'</td><td data-l="İndeks">'+h(p.index||'Belirsiz')+'</td><td data-l="Yazar sırası">'+h(p.rank)+' / '+h(p.authors)+'</td><td data-l="Puan"><span class="num">'+h(p.eligible?pubScore(p):'—')+'</span><div class="subtitle">'+(p.verified?'Doğrulandı':p.eligible?'Tahmini':'Teyit gerekli')+'</div></td><td class="editCell">'+ico('edit')+'</td></tr>').join('')+'</tbody></table></div>':noData('Filtreye uygun yayın yok.','book'))+'</section>'+
+ '<section class="card section">'+cardHead('Diğer akademik puanlar','Proje, atıf, ödül, etkinlik ve diğer belgeler',btn('Puan kaydı ekle','add:extraPoints','plus','secondary'))+(state.extraPoints.length?'<div class="tablewrap"><table class="stack"><thead><tr><th>Faaliyet</th><th>Tür</th><th>Puan</th><th>Durum</th></tr></thead><tbody>'+state.extraPoints.map(x=>'<tr class="clickable" data-act="edit:extraPoints:'+h(x.id)+'"><td><b>'+h(x.title)+'</b></td><td data-l="Tür">'+h(x.type)+'</td><td class="num" data-l="Puan">'+h(x.points)+'</td><td>'+chip(x.verified?'Doğrulandı':'Teyit gerekli')+'</td></tr>').join('')+'</tbody></table></div>':noData('Doğrulanmış akademik faaliyet puanlarını burada ekleyebilirsin.','chart'))+'</section>'+
+ section('Puan kuralları',h([goal.source||'Kaynak henüz doğrulanmadı',goal.version].filter(Boolean).join(' · '))+'<p>Katsayı önceliği: yayına özel, sorumlu yazar, yazar sırası, son olarak tahmini yazar sayısı indirimi. Bu bir atama kararı değildir.</p>'+btn('Katsayıları düzenle','edit:settings::rankFactors'))
 }
 function examsPage(){const l=official('YÖKDİL'),a=official('ALES'),rs=[...state.examResults].filter(x=>filter.exam==='Tümü'||x.exam===filter.exam).sort((a,b)=>(b.date||'').localeCompare(a.date||''));return heading('Sınav takibi','ALES & YÖKDİL','Geçerli resmi sonuç esas alınır. Hedefe ulaşınca o sınav hazırlığı kapanır.',btn('Sonuç / deneme ekle','add:examResults','plus','primary'))+
  '<div class="two-cols">'+examCard('YÖKDİL',state.settings.languageGoal)+examCard('ALES',state.settings.alesGoal)+'</div>'+
- '<div class="grid split section"><section class="card">'+cardHead('Sınav takvimi','Resmi takvimden tarihleri teyit et',btn('Tarih ekle','add:examDates','plus','icon'))+state.examDates.map(x=>'<div class="calendarrow clickable" data-act="edit:examDates:'+h(x.id)+'">'+dateBox(x.date)+'<div class="grow"><b>'+h(x.title)+'</b><small>Başvuru: '+h(x.registrationStart?dateFmt(x.registrationStart)+' – '+dateFmt(x.registrationEnd):x.registration||'tarih girilmedi')+(!x.registrationStart&&x.registration?' · takvime işlemek için aç ve tarihleri gir':'')+'</small></div>'+chip(x.status)+'</div>').join('')+'</section><section class="card">'+cardHead('Deneme eğrisi','Son sonuçlar')+examBars('YÖKDİL')+'<div class="spacer"></div>'+examBars('ALES')+'</section></div>'+
- '<section class="card section">'+cardHead('Sonuç geçmişi',rs.length+' kayıt')+'<div class="tabs">'+['Tümü','YÖKDİL','YDS','ALES','Diğer'].map(x=>'<button class="tab '+(filter.exam===x?'active':'')+'" data-act="exam-filter:'+h(x)+'">'+h(x)+'</button>').join('')+'</div><div class="tablewrap"><table><thead><tr><th>Sınav</th><th>Tarih</th><th>Tür</th><th>Puan</th><th>Sözel / sayısal / doğru</th><th>Not</th></tr></thead><tbody>'+rs.map(x=>'<tr class="clickable" data-act="edit:examResults:'+h(x.id)+'"><td>'+h(x.exam)+'</td><td>'+h(dateFmt(x.date))+'</td><td>'+chip(x.kind)+'</td><td class="num">'+h(x.score??'—')+'</td><td>'+h(x.exam==='ALES'?(x.verbal??'—')+' / '+(x.math??'—'):(x.correct??'—'))+'</td><td>'+h(x.notes)+'</td></tr>').join('')+'</tbody></table></div></section>'
+ '<div class="grid split section"><section class="card">'+cardHead('Sınav takvimi','Resmi takvimden tarihleri teyit et',btn('Tarih ekle','add:examDates','plus','icon'))+[...state.examDates].sort((a,b)=>a.date.localeCompare(b.date)).map(examReg).map(x=>'<div class="calendarrow clickable" data-act="edit:examDates:'+h(x.id)+'">'+dateBox(x.date)+'<div class="grow"><b>'+h(x.title)+'</b><small>Başvuru: '+h(x.registrationStart?dateFmt(x.registrationStart)+' – '+dateFmt(x.registrationEnd)+(x.registrationStart<=today()&&x.registrationEnd>=today()?' · şu an açık':''):x.registration||'tarih girilmedi')+'</small></div>'+chip(x.status)+'</div>').join('')+'</section><section class="card">'+cardHead('Deneme eğrisi','Son sonuçlar')+examBars('YÖKDİL')+'<div class="spacer"></div>'+examBars('ALES')+'</section></div>'+
+ '<section class="card section">'+cardHead('Sonuç geçmişi',rs.length+' kayıt')+'<div class="tabs">'+['Tümü','YÖKDİL','YDS','ALES','Diğer'].map(x=>'<button class="tab '+(filter.exam===x?'active':'')+'" data-act="exam-filter:'+h(x)+'">'+h(x)+'</button>').join('')+'</div><div class="tablewrap"><table class="stack"><thead><tr><th>Sınav</th><th>Tarih</th><th>Tür</th><th>Puan</th><th>Sözel / sayısal / doğru</th><th>Not</th></tr></thead><tbody>'+rs.map(x=>'<tr class="clickable" data-act="edit:examResults:'+h(x.id)+'"><td><b>'+h(x.exam)+'</b></td><td data-l="Tarih">'+h(dateFmt(x.date))+'</td><td>'+chip(x.kind)+'</td><td class="num" data-l="Puan">'+h(val(x.score))+'</td><td>'+h(x.exam!=='ALES'?val(x.correct):val(x.verbal)==='—'&&val(x.math)==='—'?'—':val(x.verbal)+' / '+val(x.math))+'</td><td data-l="Not">'+h(val(x.notes))+'</td></tr>').join('')+'</tbody></table></div></section>'
 }
 function examBars(exam){let res=state.examResults.filter(x=>x.exam===exam&&x.score!==''&&x.score!==null).slice(-5);return '<h3 class="small">'+exam+'</h3>'+res.map(x=>'<div class="allocation" style="margin:9px 0"><span>'+h(x.kind)+'</span>'+progress(x.score,100,exam==='ALES'?'amber':'purple')+'<span class="num">'+h(x.score)+'</span></div>').join('')}
 function studyPage(){const ss=weeklySessions(week),minutes=minSum(ss), rows=[...state.sessions].sort((a,b)=>b.date.localeCompare(a.date)).filter(x=>filter.study.area==='Tümü'||x.area===filter.study.area).filter(x=>x.date>=week&&x.date<=addDays(week,6));return heading('Zaman yönetimi','Çalışma günlüğü','Her oturumu süre ve somut çıktı ile kaydet. Gerçekleşen emeği görünür kıl.',btn('Çalışma kaydet','add:sessions','plus','primary'))+
  '<div class="grid split"><section class="card">'+cardHead('Haftalık bireysel çalışma',hours(minutes)+' / '+fmt(state.settings.weeklyHours)+' saat · canlı ders '+hours(minSum(courseSessions(week)))+' / '+fmt(state.settings.courseHours)+' sa')+weekNav()+weekChart(week)+progress(minutes/60,state.settings.weeklyHours)+'<div class="statsline"><span class="num">'+Math.max(0,Math.round(state.settings.weeklyHours*60-minutes))+' dk</span><span class="small muted">kalan haftalık hedef</span></div></section><section class="card timerpanel">'+cardHead('Odak sayacı','')+'<p class="sub">Bir çalışma başlat ve bitirdiğinde kaydet.</p><div class="timer-display" id="timerDisplay">'+timerText()+'</div>'+(state.timer?'<p>'+h(state.timer.area)+' · '+h(state.timer.detail||'Odak oturumu')+'</p>'+btn('Bitir ve kaydet','timer-stop','stop','primary'):'<select id="timerArea">'+areas.map(a=>'<option>'+h(a)+'</option>').join('')+'</select><input id="timerDetail" style="margin-top:9px" placeholder="Ne çalışacaksın? (isteğe bağlı)">'+btn('Başlat','timer-start','play','primary'))+'</section></div>'+
- '<section class="card section">'+cardHead('Hedefe göre dağılım','Saat cinsinden gerçekleşen / planlanan')+allocations(week)+'</section><section class="card section">'+cardHead('Oturum kayıtları',rows.length+' çalışma')+'<div class="filterbar">'+selFilter('study:area',['Tümü',...areas],filter.study.area)+'</div>'+(rows.length?'<div class="tablewrap"><table><thead><tr><th>Tarih</th><th>Alan</th><th>Süre</th><th>Çalışma ve çıktı</th></tr></thead><tbody>'+rows.map(x=>'<tr class="clickable" data-act="edit:sessions:'+h(x.id)+'"><td>'+h(dateFmt(x.date))+'</td><td>'+chip(x.area,colors[x.area])+'</td><td class="num">'+h(hours(x.minutes))+'</td><td><b>'+h(x.detail||'Çalışma')+'</b><div class="subtitle">'+h(x.mode||'Bireysel')+(x.output?' · '+h(x.output):'')+'</div></td></tr>').join('')+'</tbody></table></div>':noData('Henüz bu hafta için süre kaydı yok. Oturum ekleyerek başla.','clock'))+'</section>'
+ '<section class="card section">'+cardHead('Hedefe göre dağılım','Saat cinsinden gerçekleşen / planlanan')+allocations(week)+'</section><section class="card section">'+cardHead('Oturum kayıtları',rows.length+' çalışma')+'<div class="filterbar">'+selFilter('study:area',['Tümü',...areas],filter.study.area)+'</div>'+(rows.length?'<div class="tablewrap"><table class="stack"><thead><tr><th>Tarih</th><th>Alan</th><th>Süre</th><th>Çalışma ve çıktı</th></tr></thead><tbody>'+rows.map(x=>'<tr class="clickable" data-act="edit:sessions:'+h(x.id)+'"><td>'+h(dateFmt(x.date))+'</td><td>'+chip(x.area,colors[x.area])+'</td><td class="num" data-l="Süre">'+h(hours(x.minutes))+'</td><td><b>'+h(x.detail||'Çalışma')+'</b><div class="subtitle">'+h(x.mode||'Bireysel')+(x.output?' · '+h(x.output):'')+'</div></td></tr>').join('')+'</tbody></table></div>':noData('Henüz bu hafta için süre kaydı yok. Oturum ekleyerek başla.','clock'))+'</section>'
 }
 function timerText(){let sec=state?.timer?Math.max(0,Math.floor((Date.now()-state.timer.started)/1000)):0;return [Math.floor(sec/3600),Math.floor(sec/60)%60,sec%60].map(n=>String(n).padStart(2,'0')).join(':')}
 function reviewPage(){const ss=weeklySessions(week),minutes=minSum(ss),p=plan(week),done=state.tasks.filter(t=>t.completedAt>=week&&t.completedAt<=addDays(week,6)&&isDone(t)),gaps=Object.entries(p).map(([area,goal])=>({area,gap:goal-minSum(ss.filter(s=>s.area===area))/60})).filter(x=>x.gap>0).sort((a,b)=>b.gap-a.gap);return heading('Haftalık kontrol','Haftalık değerlendirme','Çalışma süreni, tamamladığın işleri ve kalan açığı birlikte değerlendir.',btn('Değerlendirme yaz','add:reviews','plus','primary'))+weekNav()+'<div class="grid metrics section">'+metric('Çalışma',fmt(minutes/60),state.settings.weeklyHours,minutes/60,ss.length+' oturum','clock')+metric('Tamamlanan görev',done.length,'',done.length*10,'Bu hafta işaretlenen','check')+metric('Makale puanı',articleScore('published'),state.settings.articleGoal,articleScore('published'),'Yayımlanan · tahmini','book','blue')+metric('Toplam puan',totalScore('verified'),state.settings.totalGoal,totalScore('verified'),'Yalnızca doğrulanan','target','purple')+'</div><div class="grid split"><section class="card">'+cardHead('Saat dağılımı','Plan ile gerçekleşen')+allocations(week)+'</section><section class="card">'+cardHead('Dikkat isteyen alanlar','Kayıtlardan otomatik kontrol')+(gaps.length?gaps.map(x=>'<div class="taskrow"><div class="grow"><b>'+h(x.area)+'</b><div class="meta">Haftalık hedefe '+fmt(x.gap)+' saat kaldı</div></div>'+chip('Açık','amber')+'</div>').join(''):noData('Saat hedeflerin tamamlandı.','check'))+'<div class="banner blue section">'+ico('info')+'<span>Hafta devam ederken kalan saatler bir eksik performans hükmü değildir. Hafta sonunda birlikte yorumla.</span></div></section></div><section class="card section">'+cardHead('Haftalık notların','Kendi değerlendirmelerin ve kararların')+(state.reviews.length?[...state.reviews].sort((a,b)=>b.date.localeCompare(a.date)).map(x=>'<div class="taskrow clickable" data-act="edit:reviews:'+h(x.id)+'"><div class="grow"><b>'+h(x.title||dateFmt(x.date))+'</b><p class="note" style="margin-top:6px">'+h(x.body)+'</p><div class="meta">'+h(dateFmt(x.date))+'</div></div>'+ico('edit')+'</div>').join(''):noData('İlk haftalık değerlendirmeni ekle.','note'))+'</section>'}
@@ -1738,7 +1884,7 @@ function notesPage(){return heading('Karar defteri','Notlar & fikirler','Danış
 
 function planCheck(){let ss=weeklySessions(startWeek(today())),gaps=Object.entries(plan(startWeek(today()))).map(([k,v])=>[k,Math.max(0,v-minSum(ss.filter(s=>s.area===k))/60)]).sort((a,b)=>b[1]-a[1]);let upcoming=nearTasks().slice(0,3);return 'Kayıtlara dayalı plan kontrolü ('+dateFmt(today())+')\n\nBu hafta '+hours(minSum(ss))+' çalışma kaydın var; hedef '+fmt(state.settings.weeklyHours)+' saat. '+(gaps[0]&&gaps[0][1]>0?'En büyük kalan süre: '+gaps[0][0]+' '+fmt(gaps[0][1])+' saat.':'Planlanan saatler tamamlanmış.')+'\n\nÖncelikli görevler:\n'+(upcoming.length?upcoming.map((t,i)=>(i+1)+'. '+t.title+' ('+deadlineText(t.due)+')').join('\n'):'Yakın tarihli aktive görev yok.')+'\n\nMakale puanı: yayımlanan tahmini '+articleScore('published')+'/'+state.settings.articleGoal+'; koşullu projeksiyon '+articleScore('all')+'. Yayımlanmamış ve teyit edilmemiş puanlar kesin değildir.\nAtıf ayrı ve son öncelik.'}
 function assistantPage(){return heading('Akademik strateji','Kariyer danışmanı','Saatlerini ve hedeflerini incele, çalışmalarını kaydet veya yapay zekâya danış.')+dailyBox()+'<section class="card"><h2>Plan kontrolü</h2><p class="note">'+h(planCheck())+'</p></section>'}
-function settingsPage(){const st=state.settings;return heading('Çalışma alanı','Ayarlar & yedek','Kariyer hedeflerini ve çalışma kapasiteni güncelle, kayıtlarını dışa aktar.',btn('Ayarları düzenle','edit:settings','edit','primary'))+'<div class="grid split"><section class="card">'+cardHead('Kişisel hedefler','Tüm paneller bu hedefleri kullanır.')+'<div class="checklist">'+[['Ad',st.name],['Kadro',st.target],['Alternatif',st.alternatives],['Haftalık bireysel çalışma',st.weeklyHours+' saat'],['Canlı kurs (ayrıca)',st.courseHours+' saat'],['ALES',st.alesGoal],['YÖKDİL',st.languageGoal],['Makale puanı',st.articleGoal],['Toplam puan',st.totalGoal],['Atıf / h-indeksi',st.citations+' / '+st.hIndex],['Savunma hedefi',dateFmt(st.graduation)]].map(([k,v])=>'<div class="taskrow"><span class="muted grow">'+h(k)+'</span><b style="text-align:right">'+h(v)+'</b></div>').join('')+'</div></section><div class="grid"><section class="card">'+cardHead('Veri yönetimi','Yalnız senin hesabın · Supabase')+'<p class="sub">Farklı cihazlarda aynı hesabınla açtığında kayıtlarını kullanabilirsin. JSON yedeği bütün görev, yayın, süre ve notlarını içerir. Ekleme dosyası yalnız yeni kayıtları ekler; yedek dosyası hepsinin yerine geçer.</p><div class="line-actions section">'+btn('JSON yedek indir','export','download','primary')+btn('Dosyadan ekle / yedeği yükle','import','file')+btn('Yenile','reload','refresh')+btn('Çıkış yap','signOut')+'</div><input type="file" accept="application/json,.json" id="importFile" hidden></section><section class="card">'+cardHead('Odak ilkeleri','Güncellenebilir')+'<p class="note">'+h(st.notes)+'</p></section></div></div>'}
+function settingsPage(){const st=state.settings;return heading('Çalışma alanı','Ayarlar & yedek','Kariyer hedeflerini ve çalışma kapasiteni güncelle, kayıtlarını dışa aktar.',btn('Ayarları düzenle','edit:settings','edit','primary'))+'<div class="grid split"><section class="card">'+cardHead('Kişisel hedefler','Tüm paneller bu hedefleri kullanır.')+'<div class="checklist">'+[['Ad',st.name],['Kadro',st.target],['Alternatif',st.alternatives],['Haftalık bireysel çalışma',st.weeklyHours+' saat'],['Canlı kurs (ayrıca)',st.courseHours+' saat'],['ALES',st.alesGoal],['YÖKDİL',st.languageGoal],['Makale puanı',st.articleGoal],['Toplam puan',st.totalGoal],['Atıf / h-indeksi',st.citations+' / '+st.hIndex],['Savunma hedefi',dateFmt(st.graduation)]].map(([k,v])=>'<div class="taskrow"><span class="muted grow">'+h(k)+'</span><b style="text-align:right">'+h(v)+'</b></div>').join('')+'</div></section><div class="grid"><section class="card">'+cardHead('Veri yönetimi','Yalnız senin hesabın · Supabase')+'<p class="sub">Farklı cihazlarda aynı hesabınla açtığında kayıtlarını kullanabilirsin. JSON yedeği bütün görev, yayın, süre ve notlarını içerir. Ekleme dosyası yalnız yeni kayıtları ekler; yedek dosyası hepsinin yerine geçer.</p><div class="line-actions section">'+btn('JSON yedek indir','export','download','primary')+btn('Dosyadan ekle / yedeği yükle','import','file')+btn('Yenile','reload','refresh')+btn('Şifremi değiştir','changePass')+btn('Çıkış yap','signOut')+'</div><input type="file" accept="application/json,.json" id="importFile" hidden></section><section class="card">'+cardHead('Odak ilkeleri','Güncellenebilir')+'<p class="note">'+h(st.notes)+'</p></section></div></div>'}
 function selFilter(k,opts,val){return '<select data-filter="'+h(k)+'" aria-label="Filtre">'+opts.map(o=>'<option '+(o===val?'selected':'')+'>'+h(o)+'</option>').join('')+'</select>'}
 function render(){
  if(!['dashboard','motivation'].includes(view))quoteView='';
@@ -1747,17 +1893,17 @@ function render(){
  if(view==='settings')content+=settingsExtra();
  if(view==='doctorate')content+=degreeBox(true);
  if(view==='publications')content+=journalBox();
- const dataR=derive(state,today());content+='<p class="sub" data-metric="weeklyIndividualMinutes">Bu hafta · '+dataR.weeklyIndividualMinutes+' dk bireysel · '+dataR.weeklyCourseMinutes+' dk canlı ders</p>';
+ const dataR=derive(state,today());content=pageTabs(view)+content;
  if(pendingR||cacheErrorR)content=section(pendingR?'Cihazda kayıtlı · eşitleme bekleniyor':cacheErrorR,btn('Sistem sağlığı','nav:health'))+content;
  if(saveError)content=section('Kaydedilemeyen değişiklikler',btn('Yeniden dene','retrySave')+btn('Yedek al','export'))+content;
 
  const sideTop=$('#sidebar')?.scrollTop||0,navTop=$('#sidebar .nav')?.scrollTop||0;
- $('#app').innerHTML='<div class="shell"><aside class="sidebar" id="sidebar"><div class="brand"><img class="brandmark" src="brand.svg" alt="Akademik Rota logosu" width="42" height="42"><div><strong>Akademik Rota</strong><small>'+h(state.settings.brand)+'</small></div></div><div class="nav">'+nav.map(n=>({dashboard:'GENEL',doctorate:'AKADEMİK',study:'ÇALIŞMA',assistant:'ÇALIŞMA ALANI'}[n[0]]?'<div class="navlabel">'+({dashboard:'GENEL',doctorate:'AKADEMİK',study:'ÇALIŞMA',assistant:'ÇALIŞMA ALANI'}[n[0]])+'</div>':'')+'<button class="'+(view===n[0]?'active':'')+'" data-act="nav:'+h(n[0])+'">'+ico(n[2])+h(n[1])+'</button>').join('')+'</div>'+(standaloneR()?'':'<div class="side-install">'+btn('Uygulamayı yükle','installR','download')+'</div>')+'<div class="userbox"><span class="avatar">'+h(state.settings.name.split(" ").map(x=>x[0]).join("").slice(0,2))+'</span><div><b>'+h(state.settings.name)+'</b><small>'+h(dataR.phase.title)+'</small></div></div></aside><main class="main"><header class="topbar"><div class="crumb"><button class="btn icon menu-btn" aria-label="Menü" data-act="menu">'+ico('menu')+'</button><span>Çalışma alanım</span><span>/</span><strong>'+h(title)+'</strong></div><div class="top-actions">'+btn('Ara','searchR','','icon')+'<span class="saving '+(saveError?'error':'')+'" id="saveStatus"><i></i><span>'+(statusR())+'</span></span>'+btn('Süre kaydet','add:sessions','clock')+btn('Danışman','nav:assistant','spark','secondary')+'</div></header><div class="content">'+content+'</div></main></div>';
+ $('#app').innerHTML='<div class="shell"><aside class="sidebar" id="sidebar"><div class="brand"><img class="brandmark" src="brand.svg" alt="Akademik Rota logosu" width="42" height="42"><div><strong>Akademik Rota</strong><small>'+h(state.settings.brand)+'</small></div></div><div class="nav">'+nav.filter(n=>tabGroup(n[0])[0]===n[0]).map(n=>(navLabels[n[0]]?'<div class="navlabel">'+navLabels[n[0]]+'</div>':'')+'<button class="'+(tabGroup(view)[0]===n[0]?'active':'')+'" data-act="nav:'+h(n[0])+'">'+ico(n[2])+h(navNames[n[0]]||n[1])+'</button>').join('')+'</div>'+(standaloneR()?'':'<div class="side-install">'+btn('Uygulamayı yükle','installR','download')+'</div>')+'<div class="userbox"><span class="avatar">'+h(state.settings.name.split(" ").map(x=>x[0]).join("").slice(0,2))+'</span><div><b>'+h(state.settings.name)+'</b><small>'+h(dataR.phase.title)+'</small></div></div></aside><main class="main"><header class="topbar"><div class="crumb"><button class="btn icon menu-btn" aria-label="Menü" data-act="menu">'+ico('menu')+'</button><span>Çalışma alanım</span><span>/</span><strong>'+h(title)+'</strong></div><div class="top-actions">'+btn('Ara','searchR','','icon')+'<span class="saving '+(saveError?'error':'')+'" id="saveStatus"><i></i><span>'+(statusR())+'</span></span>'+btn('Süre kaydet','add:sessions','clock')+btn('Danışman','nav:assistant','spark','secondary')+'</div></header><div class="content">'+content+'</div></main></div>';
  if(sideTop)$('#sidebar').scrollTop=sideTop;if(navTop)$('#sidebar .nav').scrollTop=navTop;
  for(const el of $$('tr[data-act],div[data-act]')){el.tabIndex=0;el.setAttribute('role','button');el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click()}}}
 
 
- if($('#localTalk')?.children)talkScroll();
+ if($('#localTalk')?.children)talkScroll();if(dailyDraft)growBox();
  if(view==='assistant'){const a=$('#chatArea');if(a)a.scrollTop=a.scrollHeight}
 }
 function updateSaveStatus(){let el=$('#saveStatus');if(el){el.classList.toggle('error',saveError);el.querySelector('span').textContent=statusR()}}
@@ -1789,16 +1935,34 @@ const schemas={
 };
 let editing=null;
 function fieldHTML(f,v){const id='fld-'+f.k,attrs=(f.required?' required':'')+(f.min!==undefined?' min="'+h(f.min)+'"':'')+(f.max!==undefined?' max="'+h(f.max)+'"':'')+(f.step?' step="'+h(f.step)+'"':'');let input;
- if(f.t==='checkbox')return '<div class="full"><label class="inline"><input name="'+h(f.k)+'" type="checkbox" '+(v?'checked':'')+'>'+h(f.l)+'</label></div>';
+ if(f.t==='checkbox')return '<div class="full"><label class="inline"><input id="'+id+'" name="'+h(f.k)+'" type="checkbox" '+(v?'checked':'')+'>'+h(f.l)+'</label></div>';
  if(f.t==='select'){let options=f.options.map(o=>Array.isArray(o)?o:[o,o]);if(v!==undefined&&!options.some(o=>String(o[0])===String(v)))options.push([v,v]);input='<select name="'+h(f.k)+'" id="'+id+'"'+attrs+'>'+options.map(o=>'<option value="'+h(o[0])+'" '+(String(o[0])===String(v)?'selected':'')+'>'+h(o[1])+'</option>').join('')+'</select>'}
  else if(f.t==='textarea')input='<textarea name="'+h(f.k)+'" id="'+id+'"'+attrs+'>'+h(v)+'</textarea>';
  else input='<input id="'+id+'" name="'+h(f.k)+'" type="'+f.t+'" value="'+h(v)+'"'+attrs+'>';
  return '<div class="'+(f.full?'full':'')+'"><label for="'+id+'">'+h(f.l)+'</label>'+input+'</div>';
 }
-function openEditor(kind,id,override={}){if(kind==='assignment'){kind='tasks';override={...override,area:'Doktora',type:'Ödev'}}const sch=schemas[kind];if(!sch)return;let existing=kind==='settings'?state.settings:state[kind].find(x=>x.id===id);
- const rec={...(existing||sch.defaults?.()||{}),...override};if(!existing&&phaseGroups.includes(kind))rec.phaseId??=state.settings.activePhaseId;const fields=sch.fields();editing={kind,id,rec,fields,existing:!!existing};const d=$('#dialog');
- d.innerHTML='<div class="dialog-header"><h2>'+h(sch.title)+(existing?' düzenle':' ekle')+'</h2><button class="btn icon" type="button" data-act="close-dialog" aria-label="Kapat">'+ico('close')+'</button></div><form id="editorForm"><div class="formgrid">'+fields.map(f=>fieldHTML(f,rec[f.k])).join('')+'</div><div class="dialog-footer">'+(existing&&kind!=='settings'?btn('Sil','delete-record','','danger'):'')+btn('Vazgeç','close-dialog')+'<button class="btn primary" type="submit">Kaydet</button></div></form>';d.showModal();
+// Sık kullanılan alanlar üstte kalır; ötekiler başlıklı bölümlerde kapalı durur.
+const moreFields={
+ tasks:[['Ayrıntılar',['type','course','projectId','milestoneId','phaseId']]],
+ goals:[['Ayrıntılar',['phaseId']]],
+ milestones:[['Ayrıntılar',['actualDate','officialDeadline','condition','source','sourceDate','version','dependsOn','minGapDays','estimatedDays','defense','needPaper','phaseId']]],
+ publications:[['Kategori ve belge',['doi','verified','originR','gaziCat','duzceCat','advisorR','leadR','requirementId','degree']],['Puan ve takip ayrıntıları',['factorOverride','correspondingAuthor','lastResponseAt','deadlineTitle','alternatives','phaseId']]],
+ examDates:[['Ayrıntılar',['registration','lateRegistrationEnd','resultDate','phaseId']]],
+ examResults:[['Ayrıntılar',['validUntil','verified']]],
+ extraPoints:[['Ayrıntılar',['phaseId']]],
+ events:[['Tekrar ve bağlantı',['endDate','weekdays','milestoneId','phaseId']]],
+ requirements:[['Ayrıntılar',['officialDeadline','source','sourceDate','version','verified','phaseId']]],
+ settings:[['Atama belgeleri ve kararlar',['degreeR','gaziR','classR','duzceR','boluR','extraLangR','degreeNote']],['Puan kuralları ve sınavlar',['rankFactors','correspondingFactor','bookCap','eventCap','source','sourceDate','version','citations','hIndex','langExams','netGoal']],['Danışman ve öneriler',['aiProfile','askFirst','noRemember','noDesk','noDaily',...rules.map(([k])=>'no_'+k)]],['Görünüm ve aşama',['activePhaseId','brand']]]
+};
+function editorFields(kind,fields,rec,focus){
+ const html=f=>fieldHTML(f,rec[f.k]),groups=(moreFields[kind]||[]).map(([t,ks])=>[t,fields.filter(f=>ks.includes(f.k))]).filter(x=>x[1].length),later=new Set(groups.flatMap(x=>x[1]));
+ return '<div class="formgrid">'+fields.filter(f=>!later.has(f)).map(html).join('')+'</div>'+groups.map(([t,fs])=>'<details class="moreBox"'+(fs.some(f=>f.k===focus)?' open':'')+'><summary>'+h(t)+' <small>'+fs.length+' alan</small></summary><div class="formgrid">'+fs.map(html).join('')+'</div></details>').join('')
+}
+function openEditor(kind,id,override={},focus=''){if(kind==='assignment'){kind='tasks';override={...override,area:'Doktora',type:'Ödev'}}const sch=schemas[kind];if(!sch)return;let existing=kind==='settings'?state.settings:state[kind].find(x=>x.id===id);
+ const rec={...(kind==='examDates'&&existing?examReg(existing):existing||sch.defaults?.()||{}),...override};if(!existing&&phaseGroups.includes(kind))rec.phaseId??=state.settings.activePhaseId;const fields=sch.fields();editing={kind,id,rec,fields,existing:!!existing};const d=$('#dialog');
+ d.innerHTML='<div class="dialog-header"><h2>'+h(sch.title)+(existing?' düzenle':' ekle')+'</h2><button class="btn icon" type="button" data-act="close-dialog" aria-label="Kapat">'+ico('close')+'</button></div><form id="editorForm">'+editorFields(kind,fields,rec,focus)+'<div class="dialog-footer">'+(existing&&kind!=='settings'?btn('Sil','delete-record','','danger'):'')+btn('Vazgeç','close-dialog')+'<button class="btn primary" type="submit">Kaydet</button></div></form>';d.showModal();
  if(existing&&evidenceKinds.includes(kind))d.insertAdjacentHTML('beforeend',section('Kanıtlar',proofHTML(kind,id)+btn('Kanıt ekle','proof')));
+ if(focus){const f=$('#fld-'+focus);f?.scrollIntoView?.({block:'center'});f?.focus()}
 
 }
 function submitEditor(form){if(!editing)return;let {kind,id,rec,fields}=editing;const fd=new FormData(form),next={...rec};
@@ -1812,7 +1976,7 @@ function submitEditor(form){if(!editing)return;let {kind,id,rec,fields}=editing;
   if(kind==='publications'&&next.rank>next.authors){notify('Yazar sırası, yazar sayısından büyük olamaz.');return}
  if(kind==='examResults'&&next.exam==='YÖKDİL'&&next.score===null&&next.correct!==null)next.score=next.correct*1.25;
  if(kind==='tasks'){if(next.status==='Tamamlandı'&&!next.completedAt)next.completedAt=today();if(next.status!=='Tamamlandı')delete next.completedAt}
- if(kind==='settings'){if(next.activePhaseId!==rec.activePhaseId)for(const a of state.phases){if(a.id===next.activePhaseId)a.status='Aktif';else if(a.status==='Aktif')a.status='Planlandı'}state.settings=next;}
+ if(kind==='settings'){if(next.activePhaseId!==rec.activePhaseId)for(const a of state.phases){if(a.id===next.activePhaseId)a.status='Aktif';else if(a.status==='Aktif')a.status='Planlandı'}state.settings=next;if(next.noRemember!==rec.noRemember)chatSave()}
  else{if(!next.id)next.id=uid();const i=state[kind].findIndex(x=>x.id===next.id);if(i===-1)state[kind].push(next);else state[kind][i]=next}
  $('#dialog').close();editing=null;save().then(ok=>{if(ok)notify('Kayıt güncellendi.')});
 }
@@ -1826,7 +1990,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
  if(cmd==='nav'){view=parts[0];render();window.scrollTo(0,0);return}
  if(cmd==='menu'){$('#sidebar')?.classList.toggle('open');return}
  if(cmd==='delete-record'&&editing){removeRow(editing.kind,editing.id);return}
- if(cmd==='edit'){openEditor(parts[0],parts[1]);return}
+ if(cmd==='edit'){openEditor(parts[0],parts[1],{},parts[2]);return}
  if(cmd==='close-dialog'){$('#dialog').close();editing=null;return}
  if(cmd==='add'){openEditor(parts[0]);return}
  if(cmd==='toggle-task'){const t=state.tasks.find(x=>x.id===parts[0]);if(!t)return;if(isDone(t)){t.status='Yapılacak';delete t.completedAt}else{t.status='Tamamlandı';t.completedAt=today()}render();save();return}
@@ -1842,6 +2006,8 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
  if(cmd==='import'){$('#importFile')?.click();return}
  if(cmd==='reload'){if(pendingR)return retryR();if(saving){notify('Kayıt tamamlanana kadar bekle.');return}if(saveError&&!confirm('Kaydedilemeyen yerel veriler kaybolabilir. Yenilemek istiyor musun?'))return;await loadData().catch(e=>notify(e.message));return}
 });
+// Kapalı bölümdeki hatalı alan görünür olsun diye bölüm açılır.
+document.addEventListener('invalid',e=>{const d=e.target.closest?.('details');if(d)d.open=true},true);
 document.addEventListener('submit',e=>{if(e.target.id==='editorForm'){e.preventDefault();submitEditor(e.target)}});
 document.addEventListener('change',e=>{const el=e.target;if(el.id==='importFile'&&el.files[0]){importFile(el.files[0]);return}if(el.dataset.filter&&el.tagName==='SELECT'){const [group,key]=el.dataset.filter.split(':');filter[group][key]=el.value;render()}});
 let searchTimer;document.addEventListener('input',e=>{const el=e.target;if(!el.dataset.filter||el.tagName!=='INPUT')return;const [group,key]=el.dataset.filter.split(':');filter[group][key]=el.value;clearTimeout(searchTimer);searchTimer=setTimeout(()=>{render();const input=$('[data-filter="'+group+':'+key+'"]');if(input){input.focus();input.setSelectionRange(input.value.length,input.value.length)}},180)});
