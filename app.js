@@ -3,15 +3,15 @@ if(window.top!==window.self){try{window.top.location=window.self.location.href}c
 const CLOUD={"url":"https://jfbafezxxrbxvpepjsnd.supabase.co","key":"sb_publishable_Kpk4Tnr51KusEL3nABdCvQ_EdWQKoZ8"},defaultPeriods=[];
 const groups='goals tasks milestones publications examDates examResults sessions reviews notes extraPoints chat phases requirements allocations attachments events journals proposals daily changeLog'.split(' ');
 const phaseGroups=['goals','tasks','milestones','publications','examDates','events','requirements','allocations','extraPoints'];
-const links={phaseId:'phases',projectId:'publications',milestoneId:'milestones',dependsOn:'milestones',requirementId:'requirements',taskId:'tasks'};
+const links={phaseId:'phases',projectId:'publications',milestoneId:'milestones',dependsOn:'milestones',requirementId:'requirements',taskId:'tasks',goalId:'goals'};
 const areas=['Doktora','Yayın','Yabancı dil','ALES','Akademik profil','Federasyon','Dergi','Diğer'];
 // Bu alanlardaki süre kayda geçer ama haftalık akademik hedefe ve toplamlara sayılmaz.
 const offAreas=['Federasyon','Dergi'],counts=x=>!offAreas.includes(x.area);
 const validTime=x=>/^([01]\d|2[0-3]):[0-5]\d$/.test(x);
 // Görevin saati, planlandığı güne aittir; ayrıca gün seçilmediyse son tarihe.
 const taskDay=t=>t.pinDay||t.due||'',taskTime=(t,d)=>t.startTime&&taskDay(t)===d?t.startTime:'';
-// Silinen göreve bağlı kalan süre kayıtları yalnız bağını kaybeder.
-function dropLoose(s){if(!Array.isArray(s.tasks)||!Array.isArray(s.sessions))return s;const ids=new Set(s.tasks.map(t=>t.id));for(const x of s.sessions)if(x.taskId&&!ids.has(x.taskId))delete x.taskId;return s}
+// Silinen göreve ya da hedefe bağlı kalan kayıtlar yalnız bağını kaybeder.
+function dropLoose(s){if(!Array.isArray(s.tasks)||!Array.isArray(s.sessions))return s;const ids=new Set(s.tasks.map(t=>t.id));for(const x of s.sessions)if(x.taskId&&!ids.has(x.taskId))delete x.taskId;const gs=new Set((s.goals||[]).map(g=>g.id));for(const t of s.tasks)if(t.goalId&&!gs.has(t.goalId))delete t.goalId;return s}
 const validDate=x=>typeof x==='string'&&/^\d{4}-\d\d-\d\d$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
 const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 function migrate(input){
@@ -287,6 +287,7 @@ function save(source='Form'){
  try{snap=structuredClone(applyChange(applied,structuredClone(state),{source}))}
  catch(e){state=structuredClone(applied);render();notify(e.message);return Promise.resolve(false)}
  applied=snap;state=structuredClone(snap);saving=true;pendingCount++;render();
+ if(['Form','Mesaj'].includes(source)&&origin)queueMicrotask(()=>askLinked(origin,snap));
  try{sessionStorage.setItem('rotaDraft',JSON.stringify({base:baseline,snap}))}catch{}
  saveChain=saveChain.then(async()=>{
  let data=snap;
@@ -374,7 +375,7 @@ function setupExtras(){
  settings:()=>[fselect('cadreR','Gazi kadro alanı',[['A3','A3 · Sosyal Bilimler (Spor Yöneticiliği)'],['A2','A2 · Sağlık Bilimleri']]),...manualR.map(([k,t])=>ftext(k,t+' · belge veya karar referansı',{full:true})),num('extraLangR','Varsa ek kurumun dil alt sınırı'),fselect('activePhaseId','Aktif aşama',options('phases').slice(1)),ftext('brand','Yan menü alt başlığı'),ftext('langExams','Dil sınavları · virgülle ayır'),num('netGoal','Kişisel ALES toplam net hedefi'),ftext('rankFactors','Yazar sırası katsayıları (ör. 1,0.8,0.6)'),num('correspondingFactor','Sorumlu yazar katsayısı'),num('bookCap','Kitap puanı üst sınırı (boş = yok)'),num('eventCap','Bilimsel toplantı puanı üst sınırı (boş = yok)'),...src(),farea('aiProfile','Yapay zekâya tanıtımın (alanın, deneyimin, zorlandığın konular)'),farea('degreeNote','Mezuniyet yayın şartı notu'),fcheck('noDesk','Yapay zekâ sohbetini kapat (yalnız kayıt asistanı)'),fcheck('noDaily','Doğal dil kayıtlarını kapat'),fcheck('askFirst','Danışman kaydetmeden önce bana sorsun'),fcheck('noRemember','Sohbeti saklama (sayfa yenilenince silinsin)'),...rules.map(([key,label])=>fcheck('no_'+key,'Öneriyi kapat: '+label))],
  milestones:()=>[fdate('actualDate','Gerçekleşen tarih'),fdate('officialDeadline','Resmi son tarih'),ftext('condition','Koşul'),...src(),fselect('dependsOn','Önceki adım',options('milestones')),num('minGapDays','Asgari gün farkı'),num('estimatedDays','Kalan çalışma günü'),fcheck('defense','Savunma adımı'),fcheck('needPaper','Mezuniyet makalesine bağlı')],
  publications:()=>[ ...poolFields(),fselect('requirementId','Bağlı koşul',options('requirements')),fcheck('correspondingAuthor','Sorumlu yazarım'),fcheck('degree','Mezuniyet yayını adayı'),fdate('submittedAt','Gönderim'),fdate('lastResponseAt','Son yanıt'),fdate('deadline','Son tarih'),ftext('deadlineTitle','Teslim türü'),farea('alternatives','Alternatif dergiler · satır başına bir ad')],
- tasks:()=>[fdate('pinDay','Çalışacağın gün (boşsa son tarih)'),ftext('startTime','Başlangıç saati (isteğe bağlı)',{t:'time'}),fnum('duration','Süre · dakika (isteğe bağlı)',{min:5,max:1440,step:'5',nullable:true}),fselect('milestoneId','Doktora adımı',options('milestones'))],
+ tasks:()=>[fdate('pinDay','Çalışacağın gün (boşsa son tarih)'),ftext('startTime','Başlangıç saati (isteğe bağlı)',{t:'time'}),fnum('duration','Süre · dakika (isteğe bağlı)',{min:5,max:1440,step:'5',nullable:true}),fselect('goalId','Bağlı hedef (isteğe bağlı)',options('goals')),fselect('milestoneId','Doktora adımı',options('milestones'))],
  examResults:()=>[fdate('validUntil','Geçerlilik bitişi'),fcheck('verified','Sonuç belgesi doğrulandı')],
  examDates:()=>['registrationStart','registrationEnd','lateRegistrationEnd','resultDate'].map((x,i)=>fdate(x,['Başvuru başlangıcı','Başvuru sonu','Geç başvuru sonu','Sonuç günü'][i]))
  };
@@ -994,6 +995,72 @@ document.addEventListener('submit',e=>{
  }
 });
 setInterval(()=>{const l=$('.nowLine');if(l?.dataset){const n=mins(nowTime());l.style.top=(n-l.dataset.from*60)/60*HOUR+'px'}},30000);
+
+// Görevlerin hedef, yayın ve doktora adımıyla bağı. Görev bitince bağlı kaydın durumu sorulur; onaysız hiçbir durum değişmez.
+const bonds={goals:['goalId','Bağlı hedef'],publications:['projectId','Bağlı yayın'],milestones:['milestoneId','Doktora adımı']};
+const linkedTasks=(kind,id)=>tasksSorted(state.tasks.filter(t=>t[bonds[kind][0]]===id));
+const linkCount=(kind,id)=>{const all=linkedTasks(kind,id);return all.length?all.filter(isDone).length+' / '+all.length+' görev bitti':''};
+function linkBar(kind,id){const all=linkedTasks(kind,id);return all.length?progress(all.filter(isDone).length,all.length)+'<div class="meta">'+linkCount(kind,id)+'</div>':''}
+function linkSection(kind,id){
+ const list=linkedTasks(kind,id);
+ return section('Bağlı görevler',(list.length?linkBar(kind,id)+list.map(t=>'<button type="button" class="pickRow" data-act="edit:tasks:'+h(t.id)+'"><b class="'+(isDone(t)?'doneR':'')+'">'+h(t.title)+'</b><small>'+h(t.status+' · '+deadlineText(t.due))+'</small></button>').join(''):'<p class="sub">Henüz bağlı görev yok.</p>')+btn('Görev bağla','linkTasks:'+kind+':'+id,'tasks','secondary')+btn('Yeni görev','newLinked:'+kind+':'+id,'plus'))
+}
+function linkDialog(kind,id){
+ const x=state[kind].find(r=>r.id===id),f=bonds[kind][0];if(!x)return;
+ const list=tasksSorted(state.tasks.filter(t=>t[f]===id||!isDone(t))).sort((a,b)=>(b[f]===id)-(a[f]===id)||(b.area===x.area)-(a.area===x.area));
+ const other=t=>t[f]&&t[f]!==id?state[kind].find(r=>r.id===t[f]):null;
+ showDialog(dialogHead('Görev bağla')+'<p class="sub">'+h(x.short||x.title)+' için yaptığın işleri seç.</p><form id="linkForm" data-kind="'+kind+'" data-id="'+h(id)+'"><div class="remindList">'+(list.map(t=>'<label class="remindRow"><input type="checkbox" name="t" value="'+h(t.id)+'"'+(t[f]===id?' checked':'')+'><span><b>'+h(t.title)+'</b><small>'+h(t.area+' · '+deadlineText(t.due)+(other(t)?' · şu an: '+(other(t).short||other(t).title):''))+'</small></span></label>').join('')||'<p class="sub">Açık görev yok.</p>')+'</div><div class="remindFoot"><button class="btn primary" type="submit">Bağları kaydet</button></div></form>')
+}
+const nextPub={Planlandı:['Hazırlanıyor','Yazım tamamlandı','Gönderildi'],Taslak:['Hazırlanıyor','Yazım tamamlandı','Gönderildi'],Hazırlanıyor:['Yazım tamamlandı','Gönderildi'],'Yazım tamamlandı':['Gönderildi'],Gönderildi:['Hakemde','Revizyon','Kabul edildi','Ret'],Hakemde:['Revizyon','Kabul edildi','Ret'],Revizyon:['Gönderildi','Hakemde','Kabul edildi'],'Kabul edildi':['Yayımlandı'],Beklemede:['Hazırlanıyor','Gönderildi'],Askıda:['Hazırlanıyor','Gönderildi'],Ret:['Hazırlanıyor','Gönderildi']};
+function nextStates(kind,x){
+ if(kind==='publications')return [...(nextPub[x.status]||[]),...(x.type==='Bildiri'&&!pubDone(x)?['Sunuldu']:[])];
+ return (kind==='goals'?goalStatuses:['Devam ediyor','Tamamlandı']).filter(s=>s!==x.status&&s!=='Planlandı')
+}
+// Yayın durumu her yerde aynı biçimde değişir: karar geçmişi ve gönderim tarihi birlikte yazılır.
+function pubStatus(p,status){
+ p.status=status;p.decisionHistory=[...(p.decisionHistory||[]),{date:p.lastResponseAt||today(),decision:status,journal:p.journal}];if(status==='Gönderildi')p.submittedAt||=today()
+}
+function setLinkedStatus(kind,x,status){
+ if(kind==='publications')return pubStatus(x,status);
+ x.status=status;if(kind==='milestones'&&status==='Tamamlandı')x.actualDate||=today()
+}
+// Yeni biten görevlerin bağlı olduğu, kendisi bitmemiş kayıtlar.
+function doneLinks(before,after){
+ const was=new Map(before.tasks.map(t=>[t.id,t])),out=new Map();
+ for(const t of after.tasks){
+  if(!isDone(t)||!was.has(t.id)||isDone(was.get(t.id)))continue;
+  for(const [kind,[f]] of Object.entries(bonds)){
+   const x=t[f]&&after[kind].find(r=>r.id===t[f]);if(!x||isDone(x)||x.status==='İptal'||kind==='publications'&&pubDone(x))continue;
+   const k=kind+'|'+x.id;if(!out.has(k))out.set(k,{kind,x,tasks:[]});out.get(k).tasks.push(t.title)
+  }
+ }
+ return [...out.values()]
+}
+function askLinked(before,after){
+ const list=doneLinks(before,after);if(!list.length||$('#dialog').open)return;
+ showDialog(dialogHead('Görev bitti')+'<p class="sub">Bağlı kayıtların durumu da değişsin mi? Seçmediğin aynı kalır.</p><form id="bondForm">'+list.map(({kind,x,tasks},i)=>'<fieldset class="bondBox" data-kind="'+kind+'" data-id="'+h(x.id)+'"><legend>'+bonds[kind][1]+'</legend><b>'+h(x.short||x.title)+'</b><p class="sub">'+h('Biten iş: '+tasks.join('; '))+'<br>'+h('Şu anki durum: '+x.status+(linkCount(kind,x.id)?' · '+linkCount(kind,x.id):''))+'</p><div class="bondPick">'+['',...nextStates(kind,x)].map((s,j)=>'<label><input type="radio" name="b'+i+'" value="'+h(s)+'"'+(j?'':' checked')+'><span>'+h(s||'Aynı kalsın')+'</span></label>').join('')+'</div></fieldset>').join('')+'<div class="dialog-footer"><button class="btn primary" type="submit">Tamam</button></div></form>')
+}
+document.addEventListener('click',e=>{
+ const [cmd,kind,id]=(e.target.closest('[data-act]')?.dataset.act||'').split(':');if(!state||!bonds[kind])return;
+ if(cmd==='linkTasks')linkDialog(kind,id);
+ if(cmd==='newLinked'){const x=state[kind].find(r=>r.id===id);if(x)openEditor('tasks',null,{[bonds[kind][0]]:id,area:kind==='goals'?x.area:kind==='publications'?'Yayın':'Doktora'})}
+});
+document.addEventListener('submit',e=>{
+ const form=e.target;
+ if(form.id==='linkForm'){
+  e.preventDefault();const {kind,id}=form.dataset,f=bonds[kind][0],want=new Set(new FormData(form).getAll('t'));
+  for(const t of state.tasks)if(want.has(t.id))t[f]=id;else if(t[f]===id)delete t[f];
+  $('#dialog').close();save('Bağ').then(ok=>{if(ok)notify('Bağlar kaydedildi.')})
+ }
+ if(form.id==='bondForm'){
+  e.preventDefault();let n=0;const offers=state.proposals.length;
+  for(const box of $$('#bondForm .bondBox')){
+   const s=box.querySelector('input:checked')?.value,x=state[box.dataset.kind].find(r=>r.id===box.dataset.id);
+   if(s&&x&&x.status!==s){setLinkedStatus(box.dataset.kind,x,s);n++}
+  }
+  $('#dialog').close();if(n)save('Bağ').then(ok=>{if(ok)notify(n+' kaydın durumu güncellendi.'+(state.proposals.length>offers?' Bugün sayfasında yeni öneri var.':''))})
+ }
+});
 
 // Telefon takvimine giden kayıtlar ve tarihi sonradan değişenlerin uyarısı.
 // Uygulama telefonun takviminden silemez; bu yüzden neyin hangi tarihle gönderildiği hesapta tutulur (docs sohbet/hatirlatma)
@@ -2098,9 +2165,9 @@ function dashboardCritical(d=today()){
  const item=(label,title,detail,icon,act,cls='')=>'<button class="dashCriticalItem '+cls+'" data-act="'+h(act)+'" type="button"><span class="dashCriticalIcon">'+ico(icon)+'</span><span class="dashCriticalText"><small>'+h(label)+'</small><b>'+h(title)+'</b><span>'+h(detail)+'</span></span></button>';
  return '<section class="dashCritical" aria-label="Kritik takip">'+item('Atama koşulları',t.done+' / '+t.rows.length+' tamamlandı',t.missing[0]?.[0]||'Koşulları gözden geçir','target','nav:threshold','dashThreshold')+item('Sıradaki doktora aşaması',phd?.title||'Yeni aşama planla',when(phd),'graduation',phd?'edit:milestones:'+phd.id:'nav:doctorate')+item('Sıradaki sınav işi',exam?.title||'Sınav takvimi',(exam?.note?exam.note+': ':'')+when(exam),'calendar',exam?'edit:examDates:'+exam.x.id:'nav:exams')+'</section>';
 }
-function goalsPage(){return heading('Kariyer planı','Hedefler ve öncelikler','Hedeflerini sıraya koy, son tarihleri ve durumları güncelle.',btn('Hedef ekle','add:goals','plus','primary'))+'<div class="grid goal-grid">'+[...state.goals].sort((a,b)=>a.priority-b.priority).map(g=>'<article class="card goal" data-act="edit:goals:'+h(g.id)+'"><span class="goal-num">'+h(g.priority)+'</span><div class="grow"><div class="chips">'+chip(g.area,colors[g.area]||'')+chip(g.status)+'</div><h3>'+h(g.title)+'</h3><p>'+h(g.detail)+'</p><div class="meta">'+h(dateFmt(g.due))+'</div></div>'+ico('edit')+'</article>').join('')+'</div>'}
+function goalsPage(){return heading('Kariyer planı','Hedefler ve öncelikler','Hedeflerini sıraya koy, son tarihleri ve durumları güncelle.',btn('Hedef ekle','add:goals','plus','primary'))+'<div class="grid goal-grid">'+[...state.goals].sort((a,b)=>a.priority-b.priority).map(g=>'<article class="card goal" data-act="edit:goals:'+h(g.id)+'"><span class="goal-num">'+h(g.priority)+'</span><div class="grow"><div class="chips">'+chip(g.area,colors[g.area]||'')+chip(g.status)+'</div><h3>'+h(g.title)+'</h3><p>'+h(g.detail)+'</p><div class="meta">'+h(dateFmt(g.due))+'</div>'+linkBar('goals',g.id)+'</div>'+ico('edit')+'</article>').join('')+'</div>'}
 function tasksPage(){const f=filter.tasks;let list=tasksSorted(state.tasks.filter(t=>(f.area==='Tümü'||t.area===f.area)&&(f.status==='Tümü'||(f.status==='Aktif'?!isDone(t)&&t.status!=='Beklemede':t.status===f.status))&&(!f.q||(t.title+' '+t.detail).toLocaleLowerCase('tr').includes(f.q.toLocaleLowerCase('tr')))));return heading('İş yönetimi','Görevler & ödevler','Doktora ödevlerini, makale işlemlerini ve günlük görevlerini birlikte takip et.',btn('Yeni görev','add:tasks','plus','primary'))+'<section class="card">'+cardHead('Görev listesi',list.length+' kayıt · '+state.tasks.filter(isDone).length+' tamamlandı')+'<div class="filterbar"><input id="taskSearch" placeholder="Görev ara…" value="'+h(f.q)+'" data-filter="tasks:q">'+selFilter('tasks:area',['Tümü',...areas],f.area)+selFilter('tasks:status',['Aktif','Tümü','Yapılacak','Devam ediyor','Beklemede','Tamamlandı'],f.status)+'</div>'+(list.length?list.map(taskRow).join(''):noData('Bu filtreye uygun görev yok.','tasks'))+'</section>'}
-function doctoratePage(){let ms=[...state.milestones].sort((a,b)=>a.date.localeCompare(b.date));let ts=tasksSorted(state.tasks.filter(t=>t.area==='Doktora'));return heading('Doktora','Doktora çalışma alanı','Yeterlik, tez, TİK, yayın şartı ve ders/ödev takibi.', '<div class="line-actions">'+btn('Ödev ekle','add:assignment','plus','primary')+btn('Tarih ekle','add:milestones','calendar')+'</div>')+'<div class="grid split"><section class="card">'+cardHead('Tez yol haritası','Tahmini tarihler · erken TİK seçenekleri teyide tabi')+'<div class="timeline">'+ms.map(m=>'<div class="milestone clickable" data-act="edit:milestones:'+h(m.id)+'">'+dateBox(m.date)+'<div class="milestone-inner"><div class="chips">'+chip(m.status)+'</div><h3>'+h(m.title)+'</h3><p class="sub">'+h(m.detail)+'</p><p class="meta">'+h(dateFmt(m.date))+'</p></div>'+ico('edit')+'</div>').join('')+'</div></section><div class="grid"><section class="card">'+cardHead('Tez odağı','Danışman: '+state.settings.advisor,btn('Düzenle','edit:settings','','icon'))+'<h3>'+h(state.settings.thesisTopic)+'</h3><p class="sub">'+h(state.settings.degreeNote||'Mezuniyet yayın şartını ve TİK tarihlerini enstitünden yazılı teyit et.')+'</p><div class="banner section">'+ico('info')+'<span>TİK tarihlerini enstitüden teyit et. Planlanan gün ile resmi son günü ayrı kaydet.</span></div></section><section class="card">'+cardHead('Doktora görevleri','Ders ödevleri, okumalar ve idari takip',btn('Ekle','add:assignment','plus','icon'))+(ts.length?ts.map(taskRow).join(''):noData('Henüz görev yok.'))+'</section></div></div>'}
+function doctoratePage(){let ms=[...state.milestones].sort((a,b)=>a.date.localeCompare(b.date));let ts=tasksSorted(state.tasks.filter(t=>t.area==='Doktora'));return heading('Doktora','Doktora çalışma alanı','Yeterlik, tez, TİK, yayın şartı ve ders/ödev takibi.', '<div class="line-actions">'+btn('Ödev ekle','add:assignment','plus','primary')+btn('Tarih ekle','add:milestones','calendar')+'</div>')+'<div class="grid split"><section class="card">'+cardHead('Tez yol haritası','Tahmini tarihler · erken TİK seçenekleri teyide tabi')+'<div class="timeline">'+ms.map(m=>'<div class="milestone clickable" data-act="edit:milestones:'+h(m.id)+'">'+dateBox(m.date)+'<div class="milestone-inner"><div class="chips">'+chip(m.status)+'</div><h3>'+h(m.title)+'</h3><p class="sub">'+h(m.detail)+'</p><p class="meta">'+h([dateFmt(m.date),linkCount('milestones',m.id)].filter(Boolean).join(' · '))+'</p></div>'+ico('edit')+'</div>').join('')+'</div></section><div class="grid"><section class="card">'+cardHead('Tez odağı','Danışman: '+state.settings.advisor,btn('Düzenle','edit:settings','','icon'))+'<h3>'+h(state.settings.thesisTopic)+'</h3><p class="sub">'+h(state.settings.degreeNote||'Mezuniyet yayın şartını ve TİK tarihlerini enstitünden yazılı teyit et.')+'</p><div class="banner section">'+ico('info')+'<span>TİK tarihlerini enstitüden teyit et. Planlanan gün ile resmi son günü ayrı kaydet.</span></div></section><section class="card">'+cardHead('Doktora görevleri','Ders ödevleri, okumalar ve idari takip',btn('Ekle','add:assignment','plus','icon'))+(ts.length?ts.map(taskRow).join(''):noData('Henüz görev yok.'))+'</section></div></div>'}
 function publicationsPage(){
  const f=filter.publications,ps=publications().filter(p=>(f.status==='Tümü'||p.status===f.status)&&(f.type==='Tümü'||p.type===f.type)&&(!f.q||(p.title+' '+p.journal+' '+p.index).toLocaleLowerCase('tr').includes(f.q.toLocaleLowerCase('tr'))));
  const goal=state.settings, published=articleScore('published'),verified=articleScore('verified'),projected=articleScore('all');
@@ -2196,7 +2263,7 @@ function fieldHTML(f,v){const id='fld-'+f.k,attrs=(f.required?' required':'')+(f
 }
 // Sık kullanılan alanlar üstte kalır; ötekiler başlıklı bölümlerde kapalı durur.
 const moreFields={
- tasks:[['Ayrıntılar',['type','course','projectId','milestoneId','phaseId']]],
+ tasks:[['Ayrıntılar ve bağlar',['goalId','projectId','milestoneId','type','course','phaseId']]],
  goals:[['Ayrıntılar',['phaseId']]],
  milestones:[['Ayrıntılar',['actualDate','officialDeadline','condition','source','sourceDate','version','dependsOn','minGapDays','estimatedDays','defense','needPaper','phaseId']]],
  publications:[['Kategori ve belge',['doi','verified','originR','gaziCat','duzceCat','advisorR','leadR','requirementId','degree']],['Puan ve takip ayrıntıları',['factorOverride','correspondingAuthor','lastResponseAt','deadlineTitle','alternatives','phaseId']]],
@@ -2214,6 +2281,7 @@ function editorFields(kind,fields,rec,focus){
 function openEditor(kind,id,override={},focus=''){if(kind==='assignment'){kind='tasks';override={...override,area:'Doktora',type:'Ödev'}}const sch=schemas[kind];if(!sch)return;let existing=kind==='settings'?state.settings:state[kind].find(x=>x.id===id);
  const rec={...(kind==='examDates'&&existing?examReg(existing):existing||sch.defaults?.()||{}),...override};if(!existing&&phaseGroups.includes(kind))rec.phaseId??=state.settings.activePhaseId;const fields=sch.fields();editing={kind,id,rec,fields,existing:!!existing};const d=$('#dialog');
  d.innerHTML='<div class="dialog-header"><h2>'+h(sch.title)+(existing?' düzenle':' ekle')+'</h2><button class="btn icon" type="button" data-act="close-dialog" aria-label="Kapat">'+ico('close')+'</button></div><form id="editorForm">'+editorFields(kind,fields,rec,focus)+'<div class="dialog-footer">'+(existing&&kind!=='settings'?btn('Sil','delete-record','','danger'):'')+btn('Vazgeç','close-dialog')+'<button class="btn primary" type="submit">Kaydet</button></div></form>';d.showModal();
+ if(existing&&bonds[kind])d.insertAdjacentHTML('beforeend',linkSection(kind,id));
  if(existing&&kind==='tasks')d.insertAdjacentHTML('beforeend',taskWork(id));
  if(existing&&evidenceKinds.includes(kind))d.insertAdjacentHTML('beforeend',section('Kanıtlar',proofHTML(kind,id)+btn('Kanıt ekle','proof')));
  if(focus){const f=$('#fld-'+focus);f?.scrollIntoView?.({block:'center'});f?.focus()}
@@ -2227,12 +2295,12 @@ function submitEditor(form){if(!editing)return;let {kind,id,rec,fields}=editing;
  if(kind==='events'&&next.singleOf){const a=state.events.find(x=>x.id===next.singleOf);a.exceptions=[...(a.exceptions||[]),next.singleDate];delete next.singleOf;delete next.singleDate}
  if(kind==='sessions'&&next.date>today())return notify('Çalışma tarihi gelecekte olamaz. Planladığın çalışma için görev veya etkinlik ekle.');
  if(kind==='sessions'){const fresh=String(fd.get('newTask')||'').trim();if(fresh)next.taskId=taskFor(fresh,next.area).id;if(!next.taskId)delete next.taskId}
- if(kind==='publications'&&next.status!==rec.status){next.decisionHistory=[...(next.decisionHistory||[]),{date:next.lastResponseAt||today(),decision:next.status,journal:next.journal}];if(next.status==='Gönderildi')next.submittedAt||=today()}
+ if(kind==='publications'&&next.status!==rec.status)pubStatus(next,next.status);
   if(kind==='publications'&&next.rank>next.authors){notify('Yazar sırası, yazar sayısından büyük olamaz.');return}
  if(kind==='examResults'&&next.exam==='YÖKDİL'&&next.score===null&&next.correct!==null)next.score=next.correct*1.25;
  if(kind==='tasks'){if(next.status==='Tamamlandı'&&!next.completedAt)next.completedAt=today();if(next.status!=='Tamamlandı')delete next.completedAt;
  if(next.startTime&&!taskDay(next))return notify('Saat verdiğin iş için son tarih ya da çalışacağın günü seç.');
- for(const k of ['pinDay','startTime','duration'])if(!next[k])delete next[k]}
+ for(const k of ['pinDay','startTime','duration','goalId'])if(!next[k])delete next[k]}
  if(kind==='settings'){if(next.activePhaseId!==rec.activePhaseId)for(const a of state.phases){if(a.id===next.activePhaseId)a.status='Aktif';else if(a.status==='Aktif')a.status='Planlandı'}state.settings=next;if(next.noRemember!==rec.noRemember)chatSave()}
  else{if(!next.id)next.id=uid();const i=state[kind].findIndex(x=>x.id===next.id);if(i===-1)state[kind].push(next);else state[kind][i]=next}
  $('#dialog').close();editing=null;save().then(ok=>{if(ok)notify('Kayıt güncellendi.')});
