@@ -997,7 +997,7 @@ setInterval(()=>{const l=$('.nowLine');if(l?.dataset){const n=mins(nowTime());l.
 
 // Telefon takvimine giden kayıtlar ve tarihi sonradan değişenlerin uyarısı.
 // Uygulama telefonun takviminden silemez; bu yüzden neyin hangi tarihle gönderildiği hesapta tutulur (docs sohbet/hatirlatma)
-// ve kullanıcı "Sildim" diyene kadar bütün cihazlarda hatırlatılır. Kayıt başına son işlem geçerlidir: {d:gün,t:saat,l:ad,at,x:takvimden silindi}.
+// ve kullanıcı "Sildim" diyene kadar bütün cihazlarda hatırlatılır. Kayıt başına son işlem geçerlidir: {d:gün,t:saat,l:ad,at,x:takvimden silindi,n:kullanıcı takvime istemedi}.
 const REMIND_KEY='rota-takvim2',REMIND_OLD='rota-takvim';
 let remind=(()=>{try{return JSON.parse(localStorage.getItem(REMIND_KEY)||'{}')||{}}catch{return {}}})(),remindFix=[];
 const remindId=v=>[v.k,v.x.id,v.slot].join('|');
@@ -1012,7 +1012,7 @@ function remindItems(onlyNew=true){
 function remindStale(){
  const now=new Map(remindItems(false).map(v=>[remindId(v),v])),out=[];
  for(const [key,s] of Object.entries(remind)){
-  if(s.x||!s.d.startsWith('seri')&&s.d<today())continue;
+  if(s.x||s.n||!s.d.startsWith('seri')&&s.d<today())continue;
   const v=now.get(key),[k,id]=key.split('|'),row=state[k]?.find(x=>x.id===id);
   if(!v){if(!(row&&isDone(row)))out.push({key,s,why:!row?'Kayıt silindi':row.status==='İptal'?'İptal edildi':'Tarih kaldırıldı ya da geçti'});continue}
   if(s.d==='seri'?false:remindWhen(v)!==s.d||s.t!==undefined&&s.t!==(v.time||''))out.push({key,s,v})
@@ -1024,16 +1024,30 @@ function remindBanner(){
  const fix=stale.length?'<div class="remindBar stale" role="status">'+ico('refresh')+'<span><b>'+stale.length+' kaydın tarihi değişti.</b> Takvimdeki eski hatırlatmayı sil, yenisini ekle.</span>'+btn('Göster','remindFix','','secondary')+'</div>':'';
  if(!phone)return fix;
  const n=remindItems().filter(v=>!stale.some(x=>x.key===remindId(v))),big=n.some(v=>v.k!=='tasks'||remind[remindId(v)]?.x);
- return fix+(big||n.length>2?'<div class="remindBar">'+ico('clock')+'<span>Telefon takviminde olmayan '+n.length+' tarih var.</span>'+btn('Hatırlatma ekle','remindR','','secondary')+'</div>':'')
+ return fix+(big||n.length>2?'<div class="remindBar">'+ico('clock')+'<span>Telefon takviminde olmayan '+n.length+' tarih var.</span>'+btn('Listeyi gör','remindR','','secondary')+'</div>':'')
 }
 function remindFixDialog(){
  remindFix=remindStale();if(!remindFix.length)return $('#dialog').open&&$('#dialog').close();
  showDialog(dialogHead('Takvimdeki eski hatırlatmalar')+'<p class="sub">Uygulama telefonunun takviminden silemez. Aşağıdaki eski hatırlatmaları takvim uygulamanda sil, sonra yenilerini ekle.</p>'+remindFix.map(({s,v,why},i)=>'<div class="fixRow"><div class="grow"><b>'+h(v?v.label.trim():s.l)+'</b><p><s>'+h(whenText(s.d,s.t))+'</s> → <strong>'+h(v?whenText(remindWhen(v),v.time)+(s.d===remindWhen(v)&&s.d.startsWith('seri')?'':v.x.weekdays?' (seri değişti)':''):why)+'</strong></p></div>'+btn('Sildim','remindGone:'+i,'check')+'</div>').join('')+'<div class="dialog-footer">'+(remindFix.some(x=>x.v)?btn('Hepsini sildim, yenilerini indir','remindSwap','download','primary'):btn('Hepsini sildim','remindSwap','check','primary'))+'</div>'+(deviceName()==='iPhone / iPad'||deviceName()==='Android'?'':'<p class="sub">Yeni dosyayı telefonunda açman gerekir. Bu listeyi telefonda da görürsün; orada yapmak daha kolaydır.</p>'))
 }
+// Tarihler seçilerek eklenir. İşareti kaldırılan bir daha sorulmaz ama listede kalır, sonradan seçilebilir.
 function remindDialog(){
- const all=remindItems(false).length,stale=new Set(remindStale().map(x=>x.key)),fresh=remindItems().filter(v=>!stale.has(remindId(v))).length,sent=all-fresh,dev=deviceName();
+ const stale=new Set(remindStale().map(x=>x.key)),all=remindItems(false).filter(v=>!stale.has(remindId(v))),of=v=>remind[remindId(v)],fresh=all.filter(v=>!of(v)||of(v).x),no=all.filter(v=>of(v)?.n&&!of(v).x),sent=all.length-fresh.length-no.length,dev=deviceName();
  const how=dev==='iPhone / iPad'?'İnen dosyaya dokun, <b>Tümünü Ekle</b>’yi seç.':dev==='Android'?'İnen dosyaya dokun, takvim uygulamanı seç.':'Bu dosyayı telefonunda açman gerekir. Akademik Rota’yı telefonda açıp aynı düğmeye basmak daha kolaydır.';
- showDialog(dialogHead('Telefona hatırlatma ekle')+'<p>Sınavlar, başvuru dönemleri, doktora adımları, teslimler ve etkinlikler telefonunun takvimine alarmlı olarak eklenir. Uygulama ya da bilgisayar kapalıyken de uyarı gelir.</p><ul class="plainList"><li>Başvuru başlarken o sabah, biterken 3 gün ve 1 gün önce</li><li>Sınavdan 7 gün ve 1 gün önce</li><li>Doktora adımından 14 gün ve 1 gün önce</li><li>Görevlerden 1 gün önce, saatli etkinliklerden 1 gün ve 1 saat önce</li></ul><p>'+how+'</p><p class="sub">Google Takvim dosyadaki alarm saatlerini almayabilir; o zaman kendi varsayılan bildirimini kullanır. Bir kaydın tarihi sonradan değişirse eskisini takvimden silmen gerekir.</p><div class="dialog-footer">'+(sent?btn('Hepsini yeniden indir ('+all+')','remindGet:all'):'')+(fresh?btn(sent?'Yeni tarihleri indir ('+fresh+')':'Takvim dosyasını indir ('+fresh+')','remindGet:new','download','primary'):'<span class="sub">Yeni tarih yok.</span>')+'</div>')
+ const row=(v,on)=>'<label class="remindRow"><input type="checkbox" name="r" value="'+h(remindId(v))+'"'+(on?' checked':'')+'><span><b>'+h(v.label.trim())+'</b><small>'+h(dateFmt(v.date)+(v.time?' '+dot(v.time):'')+' · '+(v.k==='tasks'?v.x.area:v.type)+(v.x.weekdays?' · her hafta':''))+'</small></span></label>';
+ const month=v=>dateObj(v.date).toLocaleDateString('tr-TR',{month:'long',year:'numeric'});
+ const rows=fresh.map((v,i)=>(i&&month(v)===month(fresh[i-1])?'':'<h3 class="pickHead">'+h(month(v))+'</h3>')+row(v,true)).join('');
+ showDialog(dialogHead('Telefona hatırlatma ekle')+'<p class="sub">'+(fresh.length?'Bu tarihler telefonunun takviminde yok. İstemediğinin işaretini kaldır; bir daha sorulmaz.':'Eklenecek yeni tarih yok.')+'</p>'+(stale.size?'<div class="remindBar stale"><span>'+stale.size+' kaydın tarihi değişti; bunlar ayrı listede.</span>'+btn('Göster','remindFix','','secondary')+'</div>':'')+
+ '<form id="remindForm">'+(fresh.length>1?btn('Tüm işaretleri kaldır','remindAll','','icon'):'')+'<div class="remindList">'+rows+'</div>'+(no.length?'<details class="moreBox"'+(fresh.length?'':' open')+'><summary>Takvime istemediklerin <small>'+no.length+'</small></summary>'+no.map(v=>row(v,false)).join('')+'</details>':'')+
+ '<details class="moreBox"><summary>Ne zaman uyarır?</summary><ul class="plainList"><li>Başvuru başlarken o sabah, biterken 3 gün ve 1 gün önce</li><li>Sınavdan 7 gün ve 1 gün önce</li><li>Doktora adımından 14 gün ve 1 gün önce</li><li>Görevlerden 1 gün önce, saatli kayıtlardan 1 gün ve 1 saat önce</li></ul><p class="sub">Uyarı telefonunun Takvim uygulamasından gelir; Akademik Rota kapalıyken de çalışır. Google Takvim dosyadaki alarm saatlerini almayabilir.</p></details>'+
+ (sent?'<details class="moreBox"><summary>Takvime eklenenler <small>'+sent+'</small></summary><p class="sub">Takviminden silindiyse yeniden indirebilirsin.</p>'+btn('Eklenenleri yeniden indir','remindGet')+'</details>':'')+
+ (fresh.length||no.length?'<div class="remindFoot"><p class="sub">'+how+'</p><button class="btn primary" type="submit"></button></div>':'')+'</form>');
+ remindCount()
+}
+function remindCount(){
+ const n=$$('#remindForm [name=r]:checked').length,k=$('#remindForm [type=submit]'),a=$('#remindForm [data-act=remindAll]');
+ if(k)k.textContent=n?'Seçilenleri takvime ekle ('+n+')':'Hiçbirini ekleme';
+ if(a)a.textContent=n?'Tüm işaretleri kaldır':'Tümünü seç'
 }
 function remindDownload(items){
  download('Akademik-Rota-Takvim.ics',icsText(items,true),'text/calendar;charset=utf-8');
@@ -1081,10 +1095,19 @@ document.addEventListener('click',e=>{
  if(cmd==='remindFix')remindFixDialog();
  if(cmd==='remindGone'){const x=remindFix[i];if(!x)return;remindSave(gone([x]));if(remindStale().length)remindFixDialog();else{$('#dialog').close();render()}}
  if(cmd==='remindSwap'){const items=remindFix.filter(x=>x.v).map(x=>x.v);remindSave(gone(remindFix));$('#dialog').close();if(items.length){remindDownload(items);notify('Yeni takvim dosyası indirildi. Telefonda açıp ekle.')}render()}
+ if(cmd==='remindAll'){const on=!$$('#remindForm [name=r]:checked').length;for(const x of $$('#remindForm [name=r]'))x.checked=on&&!!x.closest('.remindList');remindCount()}
  if(cmd==='remindGet'){
-  const stale=new Set(remindStale().map(x=>x.key));remindDownload(remindItems(i==='new').filter(v=>i!=='new'||!stale.has(remindId(v))));
+  const stale=new Set(remindStale().map(x=>x.key));remindDownload(remindItems(false).filter(v=>{const s=remind[remindId(v)];return s&&!s.x&&!s.n&&!stale.has(remindId(v))}));
   $('#dialog').close();render();notify('Takvim dosyası indirildi. Telefonda açıp ekle.')
  }
+});
+document.addEventListener('change',e=>{if(e.target.name==='r'&&e.target.closest('#remindForm'))remindCount()});
+document.addEventListener('submit',e=>{
+ if(e.target.id!=='remindForm')return;e.preventDefault();
+ const boxes=$$('#remindForm [name=r]'),want=new Set(boxes.filter(x=>x.checked).map(x=>x.value)),shown=new Set(boxes.map(x=>x.value)),items=remindItems(false).filter(v=>shown.has(remindId(v))),yes=items.filter(v=>want.has(remindId(v))),no=items.filter(v=>!want.has(remindId(v)));
+ $('#dialog').close();remindSave(Object.fromEntries(no.map(v=>[remindId(v),{...remindRow(v),n:1}])));
+ if(yes.length)remindDownload(yes);render();
+ notify(yes.length?yes.length+' tarihlik takvim dosyası indirildi. Telefonda açıp ekle.':'Tamam, bu tarihler bir daha sorulmaz.')
 });
 
 // The model proposes constrained mutations. Only the workspace applies them.
