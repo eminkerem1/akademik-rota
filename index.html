@@ -491,11 +491,15 @@ h1,h2,.brand strong,.weekSum strong,.timer-display,.value{font-family:var(--head
 .stackBar{grid-column:1/-1;display:flex;height:9px;border-radius:9px;overflow:hidden;background:#e9ece2}.stackBar i{background:var(--ac)}.stackBar .own{background:var(--sun)}
 .lessonCard{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.lessonCard>div:first-child{flex:1 1 180px;min-width:0}.lessonCard small{display:block;color:var(--muted);font-size:13px}.lessonCard b{font-size:15.5px;font-weight:640;line-height:1.35;overflow-wrap:anywhere}.lessonCard p{margin:4px 0 0}.lessonAsk{display:flex;gap:8px}
 .lessonPart{margin:16px 0 8px;color:var(--muted)}.card>.lessonPart:first-of-type{margin-top:4px}
+/* Çalışma saatleri ve haftanın öncelikleri */
+.focusCard{margin-bottom:16px}.focusList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 20px}.focusList .waitRow{border-top:1px solid var(--line)}.focusList b.done{text-decoration:line-through;color:var(--muted)}.lessonAsk{flex-wrap:wrap}
+.blockRows{margin:14px 0}.blockRow{display:grid;grid-template-columns:minmax(72px,1fr) 122px 68px auto;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}.blockRow label{display:flex;gap:10px;align-items:center;margin:0;min-height:40px;font-weight:600}.blockRow label input{width:20px;height:20px;flex:none;accent-color:var(--ac)}.blockRow small{color:var(--muted)}.blockRow:not(:has(:checked)) input:not([type=checkbox]){opacity:.55}
+@media(max-width:760px){.focusList{grid-template-columns:1fr}.focusCard{margin-bottom:12px}}
 </style>
 </head>
 <body>
 <div id="app"><div class="loading"><img class="brandmark" src="brand.svg" alt="Akademik Rota logosu" width="42" height="42"><h2>Akademik Rota</h2><p>Çalışma alanın hazırlanıyor…</p></div></div>
 <dialog id="dialog"></dialog><div id="toast" role="status" aria-live="polite"></div>
-<script src="supabase.js?v=3e9c1cbdb4"></script><script src="app.js?v=3e9c1cbdb4"></script>
+<script src="supabase.js?v=db8c07169f"></script><script src="app.js?v=db8c07169f"></script>
 </body>
 </html>
