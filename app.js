@@ -49,7 +49,7 @@ function check(s){
  if(!x||typeof x.id!=='string'||!/^[\w-]+$/.test(x.id)||ids.has(x.id))bad('id');ids.add(x.id);
  if(['chat','changeLog'].includes(k))continue;
  if(k==='habits'){if(!x.title?.trim()||![x.target,x.small,x.step].every(n=>Number.isInteger(n)&&n>0&&n<=100000)||!(Number.isInteger(x.freq)&&x.freq>=1&&x.freq<=7)||!validDate(x.from)||[x.until,x.off].some(v=>v&&!validDate(v))||[x.area,x.subject].some(a=>a&&!areas.includes(a))||x.was&&!Array.isArray(x.was))bad('alışkanlık');continue}
- if(k==='days'){if(!validDate(x.date)||x.id!==x.date||x.h&&!Object.values(x.h).every(n=>Number.isFinite(n)&&n>=0)||x.mood!=null&&!(x.mood>=1&&x.mood<=5)||x.focus!==undefined&&!(Array.isArray(x.focus)&&x.focus.length<=3&&x.focus.every(f=>f&&typeof f.title==='string')))bad('gün');continue}
+ if(k==='days'){if(!validDate(x.date)||x.id!==x.date||x.h&&!Object.values(x.h).every(n=>Number.isFinite(n)&&n>=0)||x.mood!=null&&!(x.mood>=1&&x.mood<=5)||x.energy!=null&&!(x.energy>=1&&x.energy<=100)||x.focus!==undefined&&!(Array.isArray(x.focus)&&x.focus.length<=3&&x.focus.every(f=>f&&typeof f.title==='string')))bad('gün');continue}
  if(k==='balance'){if(!/^\d{4}-\d\d$/.test(x.id)||!x.scores||!Object.values(x.scores).every(n=>n>=1&&n<=10))bad('puan');continue}
  if(k==='lessons'&&(!validDate(x.date)||!['geldim','izledim','kacti'].includes(x.status)||!(Number.isInteger(x.minutes)&&x.minutes>0&&x.minutes<=1440)))bad('yoklama');
  if(k==='topics'&&(!validDate(x.date)||!areas.includes(x.area)||![1,2,3].includes(x.level)))bad('konu');
@@ -930,11 +930,11 @@ function dashboard(){
  const d=theDay(),now=today(),here=d===now,b=dayBoard(d),name=state.settings.name.trim().split(/\s+/),first=name.at(-2)||name[0],bt=here?b:dayBoard(now),open=bt.timed.filter(x=>!x.v.done).length+bt.allDay.length,g=state.settings,done=state.tasks.filter(t=>isDone(t)&&t.completedAt===now).length;
  const hab=habitsOn(now),say=[open?'Bugün '+open+' planlı kayıt var':'Bugün için saatli bir planın yok',bt.wait.length?bt.wait.length+' iş saat bekliyor':'',done?done+' iş tamamlandı':'',hab.length?'alışkanlık '+hab.filter(x=>habitDone(x,now)).length+' / '+hab.length:''].filter(Boolean).join(', ')+'.';
  const long=dateObj(d).toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'});
- return '<section class="hero dayHero">'+sceneSVG+'<div><p class="eyebrow">'+h(dateObj(now).toLocaleDateString('tr-TR',{dateStyle:'full'}))+'</p><h1>'+greeting()+', '+h(first)+'</h1><p>'+h(say)+'</p>'+quoteCard()+'</div></section>'+
- focusCard()+remindBanner()+weekBanner()+proposalsUI()+dailyBox(true)+
+ return '<section class="hero dayHero">'+sceneSVG+'<div><p class="eyebrow">'+h(dateObj(now).toLocaleDateString('tr-TR',{dateStyle:'full'}))+'</p><h1>'+greeting()+', <em>'+h(first)+'</em></h1><p>'+h(say)+'</p>'+quoteCard()+'</div></section>'+
+ '<div class="dayStart">'+energyCard()+focusCard()+'</div>'+remindBanner()+weekBanner()+proposalsUI()+dailyBox(true)+
  '<div class="dayTop"><div class="daySide">'+lessonCard()+blockCard()+topCard()+closeCard()+'</div>'+habitCard()+'</div>'+
  '<div class="dayGrid"><section class="card dayCard" aria-label="Günüm"><div class="cardhead"><div><h2>Günüm</h2><p>'+h(long)+(here?' · bugün':'')+'</p></div><div class="dayNav"><button type="button" class="btn icon" data-act="dayGo:-1" aria-label="Önceki gün">‹</button>'+(here?'':btn('Bugün','dayGo:0','','icon'))+'<button type="button" class="btn icon" data-act="dayGo:1" aria-label="Sonraki gün">›</button></div></div>'+
- (b.allDay.length?'<div class="allDay">'+b.allDay.map(v=>'<button type="button" class="monthItem month-'+calColor(v)+(v.done?' monthDone':'')+'" data-act="edit:'+v.k+':'+h(v.x.id)+'">'+h((v.k==='tasks'?'Son gün · ':'')+v.label.trim())+'</button>').join('')+'</div>':'')+timeline(d,b)+'<p class="sub">'+(d<now?'Geçmiş gün.':'Boş bir saate dokunarak iş ya da etkinlik koy.')+'</p></section>'+
+ (b.allDay.length?'<div class="allDay">'+b.allDay.map(v=>'<button type="button" class="monthItem month-'+calColor(v)+(v.done?' monthDone':'')+'" data-act="edit:'+v.k+':'+h(v.x.id)+'">'+h((v.k==='tasks'?'Son gün · ':'')+v.label.trim())+'</button>').join('')+'</div>':'')+flowSwitch()+(flowView==='saat'?timeline(d,b)+'<p class="sub">'+(d<now?'Geçmiş gün.':'Boş bir saate dokunarak iş ya da etkinlik koy.')+'</p>':dayFlow(d,b))+'</section>'+
  '<section class="card waitCard">'+cardHead('Saat bekleyenler',b.wait.length?'Dokun, saat ver':'',(b.wait.length||b.extra.length)&&d>=now?btn('Günümü planla','planDay:'+d,'spark','secondary'):'')+
  (b.wait.length?b.wait.slice(0,6).map(t=>waitRow(t,d)).join('')+(b.wait.length>6?'<details class="moreBox"><summary>'+(b.wait.length-6)+' iş daha</summary>'+b.wait.slice(6).map(t=>waitRow(t,d)).join('')+'</details>':''):'<p class="sub">Saat bekleyen iş yok.</p>')+
  (b.extra.length?'<h3>Sıradaki işler</h3>'+b.extra.map(t=>waitRow(t,d)).join(''):'')+
@@ -1138,9 +1138,9 @@ const num=n=>Number(n).toLocaleString('tr-TR',{maximumFractionDigits:1});
 const habitNote=(x,d)=>[x.target===1&&['kez','adet'].includes(x.unit)?'':num(habitValue(x,d))+' / '+num(habitGoal(x,d))+' '+unitShort(x.unit),x.freq<7?'bu hafta '+habitWeek(x,startWeek(d)).done+' / '+habitWeek(x,startWeek(d)).want+' gün':'',x.until?(diff(d,x.from)+1)+' / '+(diff(x.until,x.from)+1)+'. gün':''].filter(Boolean).join(' · ')||(habitDone(x,d)?'Tamam':'Bugün bekliyor');
 function habitRow(x,d){
  const done=habitDone(x,d),w=startWeek(d),dots=x.freq<7;
- return '<div class="habitRow"><span class="habitIcon hi-'+h(x.icon)+'">'+ico(x.icon)+'</span><button type="button" class="habitName" data-act="habitOpen:'+h(x.id)+':'+d+'"><b>'+h(x.title)+'</b><small>'+h(habitNote(x,d))+'</small>'+
- (dots?'<span class="habitDots" aria-hidden="true">'+Array.from({length:7},(_,i)=>{const k=addDays(w,i);return '<i class="'+(k<=today()&&habitLive(x,k)&&habitDone(x,k)?'on':'')+(k===d?' now':'')+'"></i>'}).join('')+'</span>':progress(habitValue(x,d),habitGoal(x,d)))+
- '</button><button type="button" class="habitAdd'+(done?' on':'')+'" data-act="habitAdd:'+h(x.id)+':'+d+'" aria-label="'+h(x.title)+(done?' tamam, ayrıntıyı aç':': '+num(Math.min(x.step,habitGoal(x,d)-habitValue(x,d)))+' '+x.unit+' ekle')+'">'+ico(done?'check':'plus')+'</button></div>'
+ return '<div class="habitRow"><span class="habitIcon hi-'+h(x.icon)+'">'+ico(x.icon)+'</span>'+(glassy(x,d)?'<div class="habitMid">':'')+'<button type="button" class="habitName" data-act="habitOpen:'+h(x.id)+':'+d+'"><b>'+h(x.title)+'</b><small>'+h(habitNote(x,d))+'</small>'+
+ (dots?'<span class="habitDots" aria-hidden="true">'+Array.from({length:7},(_,i)=>{const k=addDays(w,i);return '<i class="'+(k<=today()&&habitLive(x,k)&&habitDone(x,k)?'on':'')+(k===d?' now':'')+'"></i>'}).join('')+'</span>':glassy(x,d)?'':progress(habitValue(x,d),habitGoal(x,d)))+
+ '</button>'+(glassy(x,d)?glasses(x,d)+'</div>':'')+'<button type="button" class="habitAdd'+(done?' on':'')+'" data-act="habitAdd:'+h(x.id)+':'+d+'" aria-label="'+h(x.title)+(done?' tamam, ayrıntıyı aç':': '+num(Math.min(x.step,habitGoal(x,d)-habitValue(x,d)))+' '+x.unit+' ekle')+'">'+ico(done?'check':'plus')+'</button></div>'
 }
 const presetRow=(p,on)=>'<label class="remindRow"><input type="checkbox" name="p" value="'+habitSets.indexOf(p)+'"'+(on?' checked':'')+'><span><b>'+h(p.title)+'</b><small>'+h(num(p.target)+' '+p.unit+' · '+freqText(p.freq)+(p.days?' · '+p.days+' gün boyunca':'')+(p.area?' · çalışma günlüğüne yazılır':''))+'</small></span></label>';
 function habitCard(){
@@ -1587,6 +1587,111 @@ document.addEventListener('submit',e=>{
   shut();save('Öncelik').then(ok=>{if(ok)notify('Haftanın öncelikleri kaydedildi.')})
  }
 });
+
+// Panorama sayfası, enerji çubuğu, günün akışı, su bardakları ve küçük kutlama.
+// Enerji, gün kaydında durur; ruh hâli gibi kişiseldir ve danışmana gönderilmez.
+const weekDays7=w=>Array.from({length:7},(_,i)=>addDays(w,i));
+const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):0;
+const energyText=n=>n<=35?'Azalmış. Bugün küçük adımlar yeter.':n<70?'Dengeli. Üç işi iyi yap, kalanı bekleyebilir.':'Dolu bir gün. Zor işi şimdi yap.';
+function energyCard(){
+ const d=today(),r=dayRow(d),n=r?.energy,t=topTask(d);
+ const tip=!n?'':n<=35&&!r.easy&&(state.habits.length||dayBoard(d).wait.length)?btn('Günü hafiflet','easyOpen','leaf','secondary'):n>=70&&t&&!isDone(t)&&!state.timer?btn('En önemli işe başla','topStart:'+t.id,'play','secondary'):'';
+ return '<section class="card energyCard"><div class="energyHead"><div><h2><label for="energy">Enerjin</label></h2><p class="sub">Bugün ne kadar var?</p></div><output id="energyOut" for="energy">'+(n?'%'+n:'—')+'</output></div><div class="energyBar"><span class="ticks" aria-hidden="true">'+'<i></i>'.repeat(20)+'</span><input type="range" id="energy" class="'+(n?'':'unset')+'" min="5" max="100" step="5" value="'+(n||50)+'" aria-valuetext="'+(n?'yüzde '+n:'henüz seçilmedi')+'"></div><div class="energyFoot"><p id="energyText">'+(n?energyText(n):'Çubuğu kaydır ya da dokun.')+'</p>'+tip+'</div></section>'
+}
+function setEnergy(n){
+ const r=editDay(today());if(r.energy===n)return;r.energy=n;saveHabit()
+}
+// Su bardakları: dokunulan bardağa kadar dolar, son dolu bardağa dokununca biri boşalır.
+const glassy=(x,d)=>x.unit==='bardak'&&!x.area&&habitGoal(x,d)>1&&habitGoal(x,d)<=12;
+function glasses(x,d){
+ const v=habitValue(x,d);
+ return '<div class="glasses" role="group" aria-label="'+h(x.title)+'">'+Array.from({length:habitGoal(x,d)},(_,i)=>'<button type="button" class="glass'+(i<v?' on':'')+'" data-act="glass:'+h(x.id)+':'+d+':'+(i+1)+'" aria-pressed="'+(i<v)+'" aria-label="'+(i+1)+'. bardak"></button>').join('')+'</div>'
+}
+// Günün akışı: aynı çizelge, sabah / öğleden sonra / akşam diye. Hangi görünümün açık olduğu cihazda saklanır.
+const dayParts=[['Sabah',0,12,9],['Öğleden sonra',12,18,14],['Akşam',18,24,19]];
+let flowView='akis';try{if(localStorage.getItem('rota-gunum')==='saat')flowView='saat'}catch{}
+function dayFlow(d,board){
+ const hour=Number(nowTime().slice(0,2)),here=d===today(),past=d<today();
+ return '<div class="flow">'+dayParts.map(([name,a,z,at])=>{
+  const list=board.timed.filter(x=>x.from>=a*60&&x.from<z*60),now=here&&hour>=a&&hour<z,slot=Math.min(z===24?22:z-1,Math.max(at,now?hour+1:0));
+  return '<div class="flowPart"><h3>'+name+(now?' <span class="nowTag">Şimdi</span>':'')+'</h3>'+(past||here&&hour>=z?'':'<button type="button" class="btn icon" data-act="slot:'+d+':'+slot+'" aria-label="'+name+' için iş koy">'+ico('plus')+'</button>')+'</div>'+
+  (list.map(({v})=>{const task=v.k==='tasks',end=itemEnd(v);return '<div class="waitRow">'+(task?'<button type="button" class="check'+(v.done?' done':'')+'" aria-label="'+h(v.x.title)+(v.done?' görevini yeniden aç':' görevini tamamla')+'" data-act="toggle-task:'+h(v.x.id)+'">'+(v.done?ico('check'):'')+'</button>':'<span class="flowDot month-'+calColor(v)+'">'+ico(v.x.track||v.x.courseId?'graduation':v.x.block?'clock':'calendar')+'</span>')+'<button type="button" class="waitName" data-act="'+(task?'timeTask:'+h(v.x.id)+':'+d:v.x.block?'blockAsk:'+h(v.x.id)+':'+d:'edit:'+v.k+':'+h(v.x.id))+'"><b class="'+(v.done?'doneR':'')+'">'+h(v.x.title)+'</b><small>'+h(dot(v.time)+(end?'–'+dot(end):'')+' · '+(task?v.x.area:v.type))+'</small></button></div>'}).join('')||'<p class="flowEmpty">'+(past?'Kayıt yok':'Boş')+'</p>')}).join('')+'</div>'
+}
+const flowSwitch=()=>'<div class="flowSwitch" role="group" aria-label="Görünüm">'+[['akis','Akış'],['saat','Saatler']].map(([k,t])=>'<button type="button" class="tab'+(flowView===k?' active':'')+'" aria-pressed="'+(flowView===k)+'" data-act="flow:'+k+'">'+t+'</button>').join('')+'</div>';
+// Panorama
+let panoYear='';
+const lifeShort={'Aile ve dostlar':'Aile','Kişisel gelişim':'Gelişim'};
+const areaTone={'Yabancı dil':1,ALES:2,Doktora:3,'Yayın':4};
+function yearNumbers(y){
+ const on=x=>String(x||'').startsWith(y),sum=u=>{const ids=state.habits.filter(x=>x.unit===u).map(x=>x.id);return state.days.filter(r=>on(r.date)).reduce((n,r)=>n+ids.reduce((m,id)=>m+(r.h?.[id]||0),0),0)};
+ const ls=state.lessons.filter(x=>on(x.date)),ts=state.examResults.filter(x=>x.kind==='Deneme'&&on(x.date)),lang=ts.filter(x=>['YÖKDİL','YDS'].includes(x.exam)&&Number.isFinite(x.score)).sort((a,b)=>a.date.localeCompare(b.date)),gain=lang.length>1?lang.at(-1).score-lang[0].score:null;
+ return [[num(state.tasks.filter(t=>isDone(t)&&on(t.completedAt)).length),'iş bitti','tasks'],[num(Math.round(minSum(state.sessions.filter(s=>on(s.date)&&s.date<=today()&&counts(s)))/6)/10),'saat çalışma','study'],[num(sum('kelime')),'kelime','course'],[ls.filter(x=>x.status!=='kacti').length+(ls.length?' / '+ls.length:''),'ders','course'],[num(ts.length),'deneme','exams'],[num(sum('sayfa')),'sayfa','habits'],[num(state.days.filter(r=>on(r.date)&&r.mood>=4).length),'iyi gün','habits'],gain===null?[num(state.days.filter(r=>on(r.date)&&r.closed).length),'gün kapandı','habits']:[(gain>0?'+':'')+num(gain),'dil puanı farkı','exams']]
+}
+// Yılın haftaları: perşembesi o yıla düşen her hafta bir kutu.
+function yearWeeks(y){
+ const out=[];for(let w=startWeek(y+'-01-04');addDays(w,3).startsWith(y);w=addDays(w,7))out.push({w,energy:avg(state.days.filter(r=>r.date>=w&&r.date<=addDays(w,6)&&r.energy).map(r=>r.energy))});return out
+}
+function lifeWheel(x){
+ const p=(deg,r)=>[150+r*Math.cos(deg*Math.PI/180),150+r*Math.sin(deg*Math.PI/180)].map(n=>n.toFixed(1)).join(' ');
+ const rows=lifeAreas.map((a,i)=>{const v=x.scores[a]||0,r=20+v*9,s=i*60-90,[nx,ny]=p(s+30,r*.66).split(' '),[tx,ty]=p(s+30,131).split(' ');return {cut:'<path class="w'+(i+1)+'" d="M150 150L'+p(s,r)+'A'+r+' '+r+' 0 0 1 '+p(s+60,r)+'Z"/>',text:'<text class="wheelNum" x="'+nx+'" y="'+(Number(ny)+6)+'">'+v+'</text><text class="wheelName" x="'+tx+'" y="'+(Number(ty)+4)+'">'+h(lifeShort[a]||a)+'</text>'}});
+ return '<svg class="wheel" viewBox="0 0 300 300" role="img" aria-label="'+h(lifeAreas.map(a=>a+' '+(x.scores[a]||0)).join(', '))+'"><circle cx="150" cy="150" r="110"/><g class="glow">'+rows.map(r=>r.cut).join('')+'</g>'+rows.map(r=>r.cut).join('')+rows.map(r=>r.text).join('')+'</svg>'
+}
+const dayBars=(w,cell)=>'<div class="dayBars">'+weekDays7(w).map((d,i)=>'<div class="'+(d===today()?'now':'')+'">'+cell(d)+'<small>'+dayShort[i+1]+'</small></div>').join('')+'</div>';
+function weekTasksCard(w){
+ const end=addDays(w,6),done=state.tasks.filter(t=>isDone(t)&&t.completedAt>=w&&t.completedAt<=end),open=active().filter(t=>taskDay(t)>=w&&taskDay(t)<=end),all=done.length+open.length,pct=all?Math.round(done.length/all*100):0;
+ return '<section class="card">'+cardHead('Bu haftanın işleri',done.length+' / '+all+' tamam','<svg class="ring" viewBox="0 0 58 58" role="img" aria-label="Yüzde '+pct+'"><circle cx="29" cy="29" r="23" pathLength="100"/><circle class="on" cx="29" cy="29" r="23" pathLength="100" stroke-dasharray="'+pct+' 100"/><text x="29" y="34">%'+pct+'</text></svg>')+
+ dayBars(w,d=>{const a=done.filter(t=>t.completedAt===d).length,b=open.filter(t=>taskDay(t)===d).length,n=a+b?Math.max(a?1:0,Math.round(a/(a+b)*8)):0;return '<span class="segs" title="'+a+' biten, '+b+' açık">'+Array.from({length:8},(_,i)=>'<i class="'+(8-i<=n?'on':'')+'"></i>').join('')+'</span>'})+'<p class="sub">'+(all?'Dolu sütun, o günün işleri bitti demek.':'Bu haftaya tarihli iş yok.')+'</p></section>'
+}
+function weekStudyCard(w){
+ const rows=state.sessions.filter(s=>s.date>=w&&s.date<=addDays(w,6)&&s.date<=today()&&counts(s)),tone=s=>areaTone[s.area]||5,by=d=>[1,2,3,4,5].map(k=>[k,minSum(rows.filter(s=>s.date===d&&tone(s)===k))]).filter(x=>x[1]),max=Math.max(60,...weekDays7(w).map(d=>by(d).reduce((n,x)=>n+x[1],0)));
+ const names=[...Object.entries(areaTone).map(([a,k])=>[k,a]),[5,'Diğer']].filter(([k])=>rows.some(s=>tone(s)===k));
+ return '<section class="card">'+cardHead('Çalışma saatlerim','Bu hafta '+hours(minSum(rows)))+dayBars(w,d=>{const l=by(d),m=l.reduce((n,x)=>n+x[1],0);return '<b>'+(m?num(Math.round(m/6)/10):'')+'</b><span class="pile">'+l.map(([k,x])=>'<i class="tone'+k+'" style="height:'+Math.max(4,x/max*92).toFixed(1)+'px"></i>').join('')+'</span>'})+(names.length?'<p class="tones">'+names.map(([k,a])=>'<span><i class="tone'+k+'"></i>'+h(a)+'</span>').join('')+'</p>':'<p class="sub">Bu hafta süre kaydı yok.</p>')+'</section>'
+}
+function weekEnergyCard(w){
+ const e=d=>dayRow(d)?.energy||0,l=weekDays7(w).map(e).filter(Boolean),y=today().slice(0,4),all=state.days.filter(r=>r.date.startsWith(y)&&r.energy).map(r=>r.energy);
+ return '<section class="card">'+cardHead('Enerjim',l.length?'':'Bugün sayfasındaki çubuktan gelir')+(l.length?'<p class="bigNum"><strong>%'+avg(l)+'</strong> bu hafta</p>':'')+dayBars(w,d=>'<b>'+(e(d)||'')+'</b><span class="pile"><i class="en'+(e(d)?'':' none')+'" style="height:'+(e(d)?Math.round(e(d)*.8):5)+'px"></i></span>')+(all.length?'<p class="sub">'+y+' ortalaması %'+avg(all)+' · '+all.length+' gün</p>':'')+'</section>'
+}
+function roadCard(){
+ const s=state.settings,t=thresholdR(state,today()),done=state.milestones.filter(isDone).length,art=articleScore('published');
+ const exam=(name,list,goal)=>{const own=official(name)?.score,last=state.examResults.filter(x=>x.kind==='Deneme'&&list.includes(x.exam)&&Number.isFinite(x.score)&&x.date).sort((a,b)=>b.date.localeCompare(a.date))[0]?.score,v=own??last;return [v==null?'sonuç yok':(own==null?'deneme ':'')+num(v)+' / '+num(goal),v||0,goal,'exams']};
+ return '<section class="card">'+cardHead('Kadroya giden yol',t.done+' / '+t.rows.length+' koşul tamam')+[['Dil puanı',...exam('Dil',['YÖKDİL','YDS'],s.languageGoal)],['ALES',...exam('ALES',['ALES'],s.alesGoal)],['Doktora',done+' / '+state.milestones.length+' aşama',done,state.milestones.length,'doctorate'],['Makale puanı',num(art)+' / '+num(s.articleGoal),art,s.articleGoal,'publications']].map(([a,b,v,g,to])=>'<button type="button" class="road" data-act="nav:'+to+'"><span><b>'+a+'</b><small>'+h(b)+'</small></span>'+progress(v,g)+'</button>').join('')+'</section>'
+}
+function lifeCard(y){
+ const list=yearWeeks(y),w=startWeek(today()),left=list.filter(x=>x.w>w).length,b=[...state.balance].filter(x=>x.id.startsWith(y)).sort((a,c)=>c.id.localeCompare(a.id))[0],month=today().slice(0,7),seen=list.filter(x=>x.energy).length;
+ return '<section class="card lifeCard">'+cardHead(y+' yaşam dengesi',left?left+' hafta kaldı':'Yıl tamamlandı')+'<div class="yearWeeks" role="img" aria-label="'+list.length+' haftadan '+seen+' tanesinde enerji kaydı var">'+list.map(x=>'<i class="'+(x.w===w?'now':x.w>w?'next':'')+'" title="'+h(dateFmt(x.w)+(x.energy?' · enerji %'+x.energy:''))+'">'+(x.energy?'<s style="opacity:'+Math.min(1,Math.max(.18,(x.energy-20)/65)).toFixed(2)+'"></s>':'')+'</i>').join('')+'</div><p class="sub">Her kutu bir hafta. Rengi ne kadar belirginse enerjin o kadar yüksek.</p>'+
+ (b?lifeWheel(b)+'<div class="line-actions wheelFoot"><span class="sub">'+h(dateObj(b.id+'-01').toLocaleDateString('tr-TR',{month:'long'}))+' puanların</span>'+(y===month.slice(0,4)?btn(b.id===month?'Düzenle':'Bu ayı puanla','balanceOpen:'+month,'','secondary'):'')+'</div>':'<div class="wheelEmpty"><p class="sub">Altı yaşam alanına puan verince çark burada görünür.</p>'+(y===month.slice(0,4)?btn('Bu ayı puanla','balanceOpen:'+month,'target','secondary'):'')+'</div>')+'</section>'
+}
+function weekHabitsCard(w){
+ const list=state.habits.filter(x=>weekDays7(w).some(d=>habitLive(x,d))),group=x=>x.area||x.subject||(x.unit==='kelime'?'Yabancı dil':'Kişisel'),names=[...new Set(list.map(group))];
+ return '<section class="card">'+cardHead('Alışkanlıklar','Bu hafta',list.length?btn('Tümü','nav:habits','','secondary'):'')+(names.map(g=>'<h3 class="panoGroup">'+h(g)+'</h3>'+list.filter(x=>group(x)===g).map(x=>{const r=habitWeek(x,w);return '<button type="button" class="panoHabit" data-act="habitOpen:'+h(x.id)+':'+(habitLive(x,today())?today():weekDays7(w).filter(d=>d<=today()&&habitLive(x,d)).at(-1)||today())+'"><span>'+h(x.title)+'</span><span class="panoDots" role="img" aria-label="'+r.done+' / '+r.want+' gün">'+weekDays7(w).map(d=>'<i class="'+(d<=today()&&habitLive(x,d)&&habitDone(x,d)?'on':'')+(d===today()?' now':'')+'"></i>').join('')+'</span></button>'}).join('')).join('')||'<p class="sub">Henüz alışkanlık yok.</p>'+btn('Alışkanlık ekle','habitNew','plus','secondary'))+'</section>'
+}
+function panoramaPage(){
+ const now=today(),thisYear=now.slice(0,4),y=panoYear||thisYear,w=startWeek(now),first=[...state.tasks.map(t=>t.completedAt),...state.sessions.map(s=>s.date),...state.days.map(r=>r.date)].filter(d=>d&&d<=now).map(d=>d.slice(0,4)).sort()[0]||thisYear;
+ return '<div class="pano"><section class="card panoHero"><p class="eyebrow">Panorama · '+h(dateObj(now).toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'}))+'</p><h1>Küçük adımlar, <em>büyük</em> bir yol açıyor.</h1></section>'+
+ '<section class="card panoNums">'+cardHead(y+' sayılarla','',first<thisYear||y!==thisYear?'<div class="dayNav"><button type="button" class="btn icon" data-act="panoYear:-1" aria-label="Önceki yıl"'+(y>first?'':' disabled')+'>‹</button><button type="button" class="btn icon" data-act="panoYear:1" aria-label="Sonraki yıl"'+(y<thisYear?'':' disabled')+'>›</button></div>':'')+'<div class="numGrid">'+yearNumbers(y).map(([n,t,to])=>'<button type="button" class="numTile" data-act="nav:'+to+'"><b>'+h(n)+'</b><small>'+t+'</small></button>').join('')+'</div></section>'+
+ weekTasksCard(w)+weekStudyCard(w)+lifeCard(y)+weekHabitsCard(w)+roadCard()+weekEnergyCard(w)+'</div>'
+}
+// Küçük kutlama: iş ya da alışkanlık yeni bittiyse dokunulan yerden dağılır.
+function burst(r){
+ if(!r||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+ const box=document.createElement('div');box.className='burst';box.setAttribute('aria-hidden','true');box.style.left=r.left+r.width/2+'px';box.style.top=r.top+r.height/2+'px';
+ box.innerHTML=Array.from({length:26},(_,i)=>{const a=Math.random()*Math.PI*2,l=26+Math.random()*64;return '<i class="b'+(i%4)+'" style="--x:'+Math.round(Math.cos(a)*l+18)+'px;--y:'+Math.round(Math.sin(a)*l*.7-16)+'px;animation-delay:'+Math.round(Math.random()*90)+'ms"></i>'}).join('');
+ document.body.append(box);setTimeout(()=>box.remove(),1100)
+}
+document.addEventListener('click',e=>{
+ const el=e.target.closest?.('[data-act]'),[cmd,id,d]=(el?.dataset.act||'').split(':');if(!state||!['toggle-task','habitAdd','glass'].includes(cmd))return;
+ const ok=()=>{if(cmd==='toggle-task'){const t=state.tasks.find(x=>x.id===id);return !!t&&isDone(t)}const x=state.habits.find(x=>x.id===id);return !!x&&habitDone(x,d)};
+ if(ok())return;const at=el.getBoundingClientRect();setTimeout(()=>{if(ok())burst(at)},0)
+},true);
+document.addEventListener('click',e=>{
+ const [cmd,a,b,c]=(e.target.closest('[data-act]')?.dataset.act||'').split(':');if(!state)return;
+ if(cmd==='flow'){flowView=a;try{localStorage.setItem('rota-gunum',a)}catch{}render()}
+ if(cmd==='panoYear'){const y=String(Number(panoYear||today().slice(0,4))+Number(a));panoYear=y===today().slice(0,4)?'':y;render()}
+ if(cmd==='glass'){const x=state.habits.find(r=>r.id===a),n=Number(c);if(x){setHabit(x,b,habitValue(x,b)===n?n-1:n);saveHabit()}}
+ if(e.target.id==='energy'&&!dayRow(today())?.energy)setEnergy(Number(e.target.value))
+});
+document.addEventListener('input',e=>{if(e.target.id!=='energy')return;const n=Number(e.target.value);e.target.classList.remove('unset');e.target.setAttribute('aria-valuetext','yüzde '+n);$('#energyOut').textContent='%'+n;$('#energyText').textContent=energyText(n)});
+document.addEventListener('change',e=>{if(e.target.id==='energy'&&state)setEnergy(Number(e.target.value))});
 
 // Telefon takvimine giden kayıtlar ve tarihi sonradan değişenlerin uyarısı.
 // Uygulama telefonun takviminden silemez; bu yüzden neyin hangi tarihle gönderildiği hesapta tutulur (docs sohbet/hatirlatma)
@@ -2589,6 +2694,7 @@ const addDays=(s,n)=>{const d=dateObj(s);d.setDate(d.getDate()+n);return d.getFu
 const startWeek=s=>addDays(s,-((dateObj(s).getDay()+6)%7));
 const colors={'Doktora':'blue','Yayın':'teal','Yabancı dil':'purple','ALES':'amber','Akademik profil':'green','Federasyon':'orange','Dergi':'rose','Diğer':'slate'};
 const icons={water:'<path d="M12 3s6 6.500 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z"/>',walk:'<circle cx="13" cy="4.500" r="1.800"/><path d="m8 21 3-6-2-3 1-4 4 1 2 3h3M11 15l4 6M9 8l-3 3"/>',moon:'<path d="M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10z"/>',heart:'<path d="M12 20S4 15 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z"/>',leaf:'<path d="M5 19C4 10 10 4 20 4c0 10-6 16-15 15zM5 19l8-8"/>',talk:'<path d="M4 5h16v11H11l-4 4v-4H4zM8 9h8M8 12h5"/>',
+ pano:'<path d="M12 12V3.500a8.500 8.500 0 1 1-8.500 8.500zM8.500 4.200a8.500 8.500 0 0 0-4.300 4.300"/>',
  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',
  dashboard:'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/>',
  target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
@@ -2608,15 +2714,15 @@ const icons={water:'<path d="M12 3s6 6.500 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11
  search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>', refresh:'<path d="M20 8a8 8 0 1 0 0 8M20 3v5h-5"/>',send:'<path d="m3 3 18 9-18 9 4-9zM7 12h14"/>',file:'<path d="M5 3h9l5 5v13H5zM14 3v5h5"/>'
 };
 const ico=(k)=>'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(icons[k]||icons.note)+'</svg>';
-const nav=[['dashboard','Bugün'],['tasks','Görevler'],['calendar','Takvim'],['goals','Hedefler'],['doctorate','Doktora'],['publications','Yayınlar & puanlar'],['exams','Sınavlar'],['threshold','Atama koşulları'],['career','Aşamalar ve hedefler'],['study','Çalışma günlüğü'],['course','Kurslarım'],['habits','Alışkanlıklar'],['notes','Notlar'],['assistant','Danışman'],['settings','Ayarlar']];
-const menu=[['Bugün','sun',['dashboard']],['Planla','calendar',['tasks','calendar','goals']],['Kariyer','graduation',['doctorate','publications','exams','threshold','career']],['Çalışma','clock',['study','course','habits','notes']],['Danışman','spark',['assistant']],['Ayarlar','settings',['settings']]];
+const nav=[['dashboard','Bugün'],['panorama','Panorama'],['tasks','Görevler'],['calendar','Takvim'],['goals','Hedefler'],['doctorate','Doktora'],['publications','Yayınlar & puanlar'],['exams','Sınavlar'],['threshold','Atama koşulları'],['career','Aşamalar ve hedefler'],['study','Çalışma günlüğü'],['course','Kurslarım'],['habits','Alışkanlıklar'],['notes','Notlar'],['assistant','Danışman'],['settings','Ayarlar']];
+const menu=[['Bugün','sun',['dashboard','panorama']],['Planla','calendar',['tasks','calendar','goals']],['Kariyer','graduation',['doctorate','publications','exams','threshold','career']],['Çalışma','clock',['study','course','habits','notes']],['Danışman','spark',['assistant']],['Ayarlar','settings',['settings']]];
 const navName=k=>nav.find(n=>n[0]===k)?.[1]||'';
 // Başka sayfanın içine taşınan eski sayfalar: [yeni sayfa, içindeki bölüm].
 const moved={dossier:['career'],review:['study','hafta'],motivation:['study','son28'],health:['settings','saglik']};
 const menuOf=v=>menu.find(g=>g[2].includes(v))||menu[v==='dossier'?2:0];
-const pageTabs=v=>{const g=menuOf(v)[2];return g.length<2?'':'<div class="tabs pageTabs">'+g.map(k=>'<button type="button" class="tab '+(k===v?'active':'')+'"'+(k===v?' aria-current="page"':'')+' data-act="nav:'+k+'">'+h(navName(k))+'</button>').join('')+'</div>'};
+const pageTabs=v=>{const g=menuOf(v)[2];return g.length<2?'':'<div class="tabs pageTabs'+(v==='dashboard'||v==='panorama'?' two':'')+'">'+g.map(k=>'<button type="button" class="tab '+(k===v?'active':'')+'"'+(k===v?' aria-current="page"':'')+' data-act="nav:'+k+'">'+h(navName(k))+'</button>').join('')+'</div>'};
 function sideNav(){
- return menu.map(([t,i,ks])=>{const on=ks.includes(view),many=ks.length>1;return '<button type="button" class="'+(on?'active':'')+'"'+(on&&!many?' aria-current="page"':'')+(many?' aria-expanded="'+on+'"':'')+' data-act="nav:'+ks[0]+'">'+ico(i)+h(t)+'</button>'+(many&&on?'<div class="subnav">'+ks.map(k=>'<button type="button" class="'+(k===view?'active':'')+'"'+(k===view?' aria-current="page"':'')+' data-act="nav:'+k+'">'+h(navName(k))+'</button>').join('')+'</div>':'')}).join('')
+ return '<button type="button" class="railAdd" data-act="quickAdd" aria-label="Ekle">'+ico('plus')+'</button>'+[['Bugün','sun',['dashboard']],['Panorama','pano',['panorama']],...menu.slice(1)].map(([t,i,ks])=>{const on=ks.includes(view),many=ks.length>1;return '<button type="button" class="'+(on?'active':'')+'"'+(on&&!many?' aria-current="page"':'')+(many?' aria-expanded="'+on+'"':'')+' data-act="nav:'+ks[0]+'">'+ico(i)+'<span>'+h(t)+'</span></button>'+(many&&on?'<div class="subnav">'+ks.map(k=>'<button type="button" class="'+(k===view?'active':'')+'"'+(k===view?' aria-current="page"':'')+' data-act="nav:'+k+'">'+h(navName(k))+'</button>').join('')+'</div>':'')}).join('')
 }
 const bottomNav=()=>'<nav class="bottomNav" aria-label="Alt menü">'+[...menu.slice(0,2),null,...menu.slice(2,4)].map(g=>g?'<button type="button" class="'+(g[2].includes(view)?'active':'')+'"'+(g[2].includes(view)?' aria-current="page"':'')+' data-act="nav:'+g[2][0]+'">'+ico(g[1])+'<span>'+g[0]+'</span></button>':'<button type="button" class="addKey" data-act="quickAdd" aria-label="Ekle">'+ico('plus')+'</button>').join('')+'</nav>';
 function openPage(page,part=''){
@@ -2624,12 +2730,12 @@ function openPage(page,part=''){
  if($('#dialog').open)$('#dialog').close();editing=null;
  view=page;render();const box=part&&$('#'+part);if(box){if(box.tagName==='DETAILS')box.open=true;box.scrollIntoView({block:'start'})}else window.scrollTo(0,0)
 }
-const themes=[['adacayi','Adaçayı','#e9efe3'],['lavanta','Lavanta','#ece7f6'],['seftali','Şeftali','#f9e8de']];
+const themes=[['kiyi','Kıyı','#e3eff8',1],['safak','Şafak','#fbeaea',1],['bal','Bal','#fbf4df',1],['gece','Gece','#1b1e2e',1],['adacayi','Adaçayı','#e9efe3'],['lavanta','Lavanta','#ece7f6'],['seftali','Şeftali','#f9e8de']];
 function applyTheme(t){
  const x=themes.find(v=>v[0]===t)||themes[0],root=document.documentElement;if(!root?.dataset||root.dataset.theme===x[0])return;
- root.dataset.theme=x[0];$('meta[name=theme-color]')?.setAttribute('content',x[2]);try{localStorage.setItem('rota-tema',x[0])}catch{}
+ root.dataset.theme=x[0];if(x[3])root.dataset.glass='';else delete root.dataset.glass;$('meta[name=theme-color]')?.setAttribute('content',x[2]);try{localStorage.setItem('rota-look',x[0])}catch{}
 }
-const themeBox=()=>section('Görünüm','<div class="themePick">'+themes.map(([k,t,c])=>'<button type="button" class="tab'+((state.settings.theme||'adacayi')===k?' active':'')+'" aria-pressed="'+((state.settings.theme||'adacayi')===k)+'" data-act="theme:'+k+'"><i style="background:'+c+'"></i>'+t+'</button>').join('')+'</div>');
+const themeBox=()=>section('Görünüm','<div class="themePick">'+themes.map(([k,t,c])=>'<button type="button" class="tab'+((state.settings.look||'kiyi')===k?' active':'')+'" aria-pressed="'+((state.settings.look||'kiyi')===k)+'" data-act="theme:'+k+'"><i class="sw-'+k+'" style="background-color:'+c+'"></i>'+t+'</button>').join('')+'</div>');
 const val=v=>v===''||v==null?'—':v;
 const filter={tasks:{q:'',area:'Tümü',status:'Aktif'},publications:{q:'',status:'Tümü',type:'Tümü'},study:{area:'Tümü'},exam:'Tümü'};
 let state=null,revision=0,aiEnabled=false,view='dashboard',saving=false,saveError=false,toastT,saveChain=Promise.resolve(),week=startWeek(today()),busyAI=false;
@@ -2744,8 +2850,8 @@ function settingsPage(){const st=state.settings;return heading('Çalışma alan�
 function selFilter(k,opts,val){return '<select data-filter="'+h(k)+'" aria-label="Filtre">'+opts.map(o=>'<option '+(o===val?'selected':'')+'>'+h(o)+'</option>').join('')+'</select>'}
 function render(){
  if(view!=='dashboard')quoteView='';
- if(!state)return;applyTheme(state.settings.theme);const opened=$$('details[id][open]').map(x=>x.id),title=nav.find(x=>x[0]===view)?.[1]||'Genel bakış';
- let content=({threshold:poolView,calendar:calendarPage,career:careerView,dossier:()=>careerView(true),dashboard,goals:goalsPage,tasks:tasksPage,doctorate:doctoratePage,publications:publicationsPage,exams:examsPage,study:studyPage,habits:habitsPage,course:coursePage,notes:notesPage,assistant:assistantPage,settings:settingsPage}[view]||dashboard)();
+ if(!state)return;applyTheme(state.settings.look);const opened=$$('details[id][open]').map(x=>x.id),title=nav.find(x=>x[0]===view)?.[1]||'Genel bakış';
+ let content=({panorama:panoramaPage,threshold:poolView,calendar:calendarPage,career:careerView,dossier:()=>careerView(true),dashboard,goals:goalsPage,tasks:tasksPage,doctorate:doctoratePage,publications:publicationsPage,exams:examsPage,study:studyPage,habits:habitsPage,course:coursePage,notes:notesPage,assistant:assistantPage,settings:settingsPage}[view]||dashboard)();
  if(view==='settings')content+=settingsExtra()+healthR();
  if(view==='doctorate')content+=degreeBox(true);
  if(view==='publications')content+=journalBox();
@@ -2753,9 +2859,9 @@ function render(){
  if(pendingR||cacheErrorR)content=section(pendingR?'Cihazda kayıtlı · eşitleme bekleniyor':cacheErrorR,btn('Sistem sağlığı','nav:settings:saglik'))+content;
  if(saveError)content=section('Kaydedilemeyen değişiklikler',btn('Yeniden dene','retrySave')+btn('Yedek al','export'))+content;
 
- const sideTop=$('#sidebar')?.scrollTop||0;
- $('#app').innerHTML='<div class="shell"><aside class="sidebar" id="sidebar"><div class="brand"><img class="brandmark" src="brand.svg" alt="" width="36" height="36"><div><strong>Akademik Rota</strong><small>'+h(state.settings.brand)+'</small></div></div><nav class="nav" aria-label="Menü">'+sideNav()+'</nav>'+(standaloneR()?'':'<div class="side-install">'+btn('Uygulamayı yükle','installR','download')+'</div>')+'<div class="userbox"><span class="avatar">'+h(state.settings.name.split(" ").map(x=>x[0]).join("").slice(0,2))+'</span><div><b>'+h(state.settings.name)+'</b><small>'+h(dataR.phase.title)+'</small></div></div></aside><main class="main"><header class="topbar"><div class="crumb"><img class="brandmark" src="brand.svg" alt="" width="30" height="30">'+(group[2].length>1?'<span>'+group[0]+'</span><span>/</span>':'')+'<strong>'+h(title)+'</strong></div><div class="top-actions"><span class="saving '+(saveError?'error':'')+'" id="saveStatus"><i></i><span>'+(statusR())+'</span></span>'+btn('Ara','searchR','search','icon')+btn('Ekle','quickAdd','plus','deskOnly')+btn('Süre kaydet','add:sessions','clock','secondary deskOnly')+'<button type="button" class="btn icon phoneOnly" data-act="nav:assistant" aria-label="Danışman">'+ico('spark')+'</button><button type="button" class="btn icon phoneOnly" data-act="nav:settings" aria-label="Ayarlar">'+ico('settings')+'</button></div></header><div class="content">'+content+'</div></main>'+bottomNav()+'</div>';
- if(sideTop)$('#sidebar').scrollTop=sideTop;
+ const sideTop=$('#sidebar')?.scrollTop||0;const onEnergy=document.activeElement?.id==='energy';
+ $('#app').innerHTML='<div class="shell"><aside class="sidebar" id="sidebar"><div class="brand"><img class="brandmark" src="brand.svg" alt="" width="36" height="36"><div><strong>Akademik Rota</strong><small>'+h(state.settings.brand)+'</small></div></div><nav class="nav" aria-label="Menü">'+sideNav()+'</nav>'+(standaloneR()?'':'<div class="side-install">'+btn('Uygulamayı yükle','installR','download')+'</div>')+'<div class="userbox"><span class="avatar">'+h(state.settings.name.split(" ").map(x=>x[0]).join("").slice(0,2))+'</span><div><b>'+h(state.settings.name)+'</b><small>'+h(dataR.phase.title)+'</small></div></div></aside><main class="main"><header class="topbar"><div class="crumb"><img class="brandmark" src="brand.svg" alt="" width="30" height="30">'+(group[2].length>1&&group[0]!==title?'<span>'+group[0]+'</span><span>/</span>':'')+'<strong>'+h(title)+'</strong></div><div class="top-actions"><span class="saving '+(saveError?'error':'')+'" id="saveStatus"><i></i><span>'+(statusR())+'</span></span>'+btn('Ara','searchR','search','icon')+btn('Ekle','quickAdd','plus','deskOnly')+btn('Süre kaydet','add:sessions','clock','secondary deskOnly')+'<button type="button" class="btn icon phoneOnly" data-act="nav:assistant" aria-label="Danışman">'+ico('spark')+'</button><button type="button" class="btn icon phoneOnly" data-act="nav:settings" aria-label="Ayarlar">'+ico('settings')+'</button></div></header><div class="content">'+content+'</div></main>'+bottomNav()+'</div>';
+ if(sideTop)$('#sidebar').scrollTop=sideTop;if(onEnergy)$('#energy')?.focus({preventScroll:true});
  for(const id of opened){const x=$('#'+id);if(x)x.open=true}
  for(const el of $$('tr[data-act],div[data-act]')){el.tabIndex=0;el.setAttribute('role','button');el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click()}}}
 
@@ -2853,7 +2959,7 @@ function submitEditor(form){if(!editing)return;let {kind,id,rec,fields}=editing;
 
 document.addEventListener('click',async e=>{const el=e.target.closest('[data-act]');if(!el||!state)return;const a=el.dataset.act,parts=a.split(':'),cmd=parts.shift();
  if(cmd==='nav'){openPage(parts[0],parts[1]);return}
- if(cmd==='theme'){state.settings.theme=parts[0];save('Görünüm');return}
+ if(cmd==='theme'){state.settings.look=parts[0];save('Görünüm');return}
  if(cmd==='delete-record'&&editing){removeRow(editing.kind,editing.id);return}
  if(cmd==='edit'){openEditor(parts[0],parts[1],{},parts[2]);return}
  if(cmd==='close-dialog'){$('#dialog').close();editing=null;return}
@@ -2878,5 +2984,5 @@ document.addEventListener('change',e=>{const el=e.target;if(el.id==='importFile'
 let searchTimer;document.addEventListener('input',e=>{const el=e.target;if(!el.dataset.filter||el.tagName!=='INPUT')return;const [group,key]=el.dataset.filter.split(':');filter[group][key]=el.value;clearTimeout(searchTimer);searchTimer=setTimeout(()=>{render();const input=$('[data-filter="'+group+':'+key+'"]');if(input){input.focus();input.setSelectionRange(input.value.length,input.value.length)}},180)});
 $('#dialog').addEventListener('cancel',()=>{editing=null});
 setInterval(()=>{const el=$('#timerDisplay');if(el)el.textContent=timerText()},1000);
-try{applyTheme(localStorage.getItem('rota-tema'))}catch{}
+try{applyTheme(localStorage.getItem('rota-look'))}catch{}
 setupExtras();startCloud();
