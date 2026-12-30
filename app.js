@@ -8,7 +8,7 @@ const phaseGroups=['goals','tasks','milestones','publications','examDates','even
 const links={phaseId:'phases',projectId:'publications',milestoneId:'milestones',dependsOn:'milestones',requirementId:'requirements',taskId:'tasks',goalId:'goals',courseId:'events'};
 const areas=['Doktora','Yayın','Yabancı dil','ALES','Akademik profil','Federasyon','Dergi','Kalkınma Ajansı Projeleri','Erasmus+ Projeleri','Diğer'];
 // Bu alanlardaki süre kayda geçer ama haftalık akademik hedefe ve toplamlara sayılmaz.
-const offAreas=['Federasyon','Dergi'],counts=x=>!offAreas.includes(x.area);
+const offAreas=['Federasyon','Dergi','Kalkınma Ajansı Projeleri','Erasmus+ Projeleri'],counts=x=>!offAreas.includes(x.area);
 const validTime=x=>/^([01]\d|2[0-3]):[0-5]\d$/.test(x);
 // Görevin saati, planlandığı güne aittir; ayrıca gün seçilmediyse son tarihe.
 const taskDay=t=>t.pinDay||t.due||'',taskTime=(t,d)=>t.startTime&&taskDay(t)===d?t.startTime:'';
@@ -879,7 +879,7 @@ const taskMinutes=id=>minSum(state.sessions.filter(x=>x.taskId===id));
 const offSessions=(w=week)=>state.sessions.filter(s=>!counts(s)&&s.date>=w&&s.date<=addDays(w,6)&&s.date<=today());
 const offRows=w=>offAreas.map(a=>[a,minSum(offSessions(w).filter(s=>s.area===a))]).filter(x=>x[1]);
 const offText=w=>offRows(w).map(([a,m])=>a+' '+hours(m)).join(' · ');
-const offLine=w=>offRows(w).length?'<p class="offLine">'+offRows(w).map(([a,m])=>chip(a,colors[a])+' '+hours(m)).join(' ')+'<small>Akademik hedefe sayılmaz</small></p>':'';
+const offLine=w=>offRows(w).length?'<p class="offLine">'+offRows(w).map(([a,m])=>'<span class="offItem">'+chip(a,colors[a])+' '+hours(m)+'</span>').join(' ')+'<small>Akademik hedefe sayılmaz</small></p>':'';
 // "10.00 | Ders" gibi adında saat yazan işte bu saat yalnız önerilir.
 function titleTime(t){const m=/^\s*(\d{1,2})[.:](\d{2})\s*[|–—·-]/.exec(t.title),x=m&&m[1].padStart(2,'0')+':'+m[2];return x&&validTime(x)?x:''}
 function dayBoard(d){
@@ -924,7 +924,7 @@ const sceneSVG='<svg class="scene" viewBox="0 0 900 200" preserveAspectRatio="xM
 function greeting(){const n=Number(nowTime().slice(0,2));return n>=5&&n<12?'Günaydın':n>=12&&n<18?'İyi günler':n>=18&&n<23?'İyi akşamlar':'İyi geceler'}
 function weekCard(){
  const w=startWeek(today()),m=minSum(weeklySessions(w)),goal=state.settings.weeklyHours,left=Math.max(0,goal-m/60);
- return '<section class="card weekCard">'+cardHead('Bu hafta',dateFmt(w)+' – '+dateFmt(addDays(w,6)),btn('Süre kaydet','add:sessions','clock','secondary'))+progress(m/60,goal)+'<p class="weekSum"><strong>'+fmt(m/60)+'</strong> / '+fmt(goal)+' saat akademik çalışma'+(left?' · '+fmt(left)+' saat kaldı':' · hedef tamam')+'</p>'+(minSum(courseSessions(w))?'<p class="sub">Canlı ders '+hours(minSum(courseSessions(w)))+' (ayrı)</p>':'')+offLine(w)+'</section>'
+ return '<section class="card weekCard">'+cardHead('Bu hafta',dateFmt(w)+' – '+dateFmt(addDays(w,6)),btn('Süre kaydet','add:sessions','clock','secondary'))+progress(m/60,goal)+'<p class="weekSum"><strong>'+fmt(m/60)+'</strong> / '+fmt(goal)+' saat akademik çalışma'+(left?' · '+fmt(left)+' saat kaldı':' · hedef tamam')+'</p>'+(minSum(courseSessions(w))?'<p class="sub">Canlı ders '+hours(minSum(courseSessions(w)))+' (ayrı)</p>':'')+offLine(w)+(minSum(allSessions(w,addDays(w,6)))>m?'<p class="sub">Hepsiyle toplam <b>'+hours(minSum(allSessions(w,addDays(w,6))))+'</b></p>':'')+'</section>'
 }
 function dashboard(){
  const d=theDay(),now=today(),here=d===now,b=dayBoard(d),name=state.settings.name.trim().split(/\s+/),first=name.at(-2)||name[0],bt=here?b:dayBoard(now),open=bt.timed.filter(x=>!x.v.done).length+bt.allDay.length,g=state.settings,done=state.tasks.filter(t=>isDone(t)&&t.completedAt===now).length;
@@ -1621,11 +1621,49 @@ const flowSwitch=()=>'<div class="flowSwitch" role="group" aria-label="Görünü
 // Panorama
 let panoYear='';
 const lifeShort={'Aile ve dostlar':'Aile','Kişisel gelişim':'Gelişim'};
-const areaTone={'Yabancı dil':1,ALES:2,Doktora:3,'Yayın':4};
+// Zamanım: her alana ayrılan süre ve haftadan geriye kalan zaman. Toplama canlı ders, proje ve federasyon işleri de girer.
+const toneOf=a=>'tone-'+(colors[a]||'slate'),projectAreas=['Kalkınma Ajansı Projeleri','Erasmus+ Projeleri'];
+const timeGroups=[['Akademik çalışma',a=>!offAreas.includes(a)],['Projeler',a=>projectAreas.includes(a)],['Federasyon ve dergi',a=>offAreas.includes(a)&&!projectAreas.includes(a)]];
+const allSessions=(from,to)=>state.sessions.filter(s=>s.date>=from&&s.date<=to&&s.date<=today());
+let timeSpan='hafta',timeBack=0;
+function timeRange(span=timeSpan,back=timeBack){
+ const d=today();
+ if(span==='hafta'){const from=addDays(startWeek(d),-7*back),to=addDays(from,6);return {from,to,name:back?dateFmt(from)+' – '+dateFmt(to):'Bu hafta'}}
+ if(span==='ay'){const from=shiftMonth(d,-back);return {from,to:addDays(shiftMonth(from,1),-1),name:dateObj(from).toLocaleDateString('tr-TR',{month:'long',year:'numeric'})}}
+ const y=String(Number(d.slice(0,4))-back);return {from:y+'-01-01',to:y+'-12-31',name:y}
+}
+// Bu haftanın kalanında takvimde saati belli olan, henüz yapılmamış işler.
+function timeAhead(d=today(),clockNow=nowTime()){
+ const out=[];
+ for(const v of calendarItems(state,d,addDays(startWeek(d),6))){
+  if(!v.time||v.done||!['events','tasks'].includes(v.k)||state.lessons.some(l=>l.id===lessonKey(v.x,v.date)))continue;
+  const from=mins(v.time),end=Math.max(from,itemEnd(v)?mins(itemEnd(v)):from+(v.k==='tasks'?v.x.duration||30:60)),start=v.date===d?Math.max(from,mins(clockNow)):from;
+  if(end>start)out.push({area:v.x.area||'',live:!!(v.x.track||v.x.courseId||v.x.type==='Ders'||v.x.type==='Kurs'),minutes:end-start})
+ }
+ return out
+}
+function timeStats(r=timeRange(),live=timeSpan==='hafta'&&!timeBack){
+ const ss=allSessions(r.from,r.to),total=minSum(ss),ahead=live?timeAhead():[];
+ const rows=areas.map(area=>({area,done:minSum(ss.filter(s=>s.area===area)),ahead:minSum(ahead.filter(x=>x.area===area))})).sort((a,b)=>b.done-a.done||b.ahead-a.ahead);
+ const own=minSum(ss.filter(s=>counts(s)&&s.mode!=='Canlı ders')),left=Math.max(0,Math.round(state.settings.weeklyHours*60-own)),placed=minSum(ahead.filter(x=>x.area&&counts(x)&&!x.live));
+ return {rows,total,own,lessons:minSum(ss.filter(s=>counts(s)&&s.mode==='Canlı ders')),groups:timeGroups.map(([name,ok])=>[name,minSum(ss.filter(s=>ok(s.area)))]),ahead:minSum(ahead),left,open:Math.max(0,left-placed)}
+}
+function timeCard(){
+ const live=timeSpan==='hafta'&&!timeBack,r=timeRange(),s=timeStats(r,live),pct=m=>s.total?Math.round(m/s.total*100):0,used=s.rows.filter(x=>x.done||x.ahead),none=s.rows.filter(x=>!x.done&&!x.ahead),max=Math.max(1,...used.map(x=>x.done+x.ahead));
+ return '<section class="card timeCard">'+cardHead('Zamanım',r.name,btn('Süre kaydet','add:sessions','clock','secondary'))+
+ '<div class="timeNav"><div class="flowSwitch" role="group" aria-label="Dönem">'+[['hafta','Hafta'],['ay','Ay'],['yil','Yıl']].map(([k,t])=>'<button type="button" class="tab'+(timeSpan===k?' active':'')+'" aria-pressed="'+(timeSpan===k)+'" data-act="timeSpan:'+k+'">'+t+'</button>').join('')+'</div><div class="dayNav"><button type="button" class="btn icon" data-act="timeBack:1" aria-label="Önceki dönem">‹</button><button type="button" class="btn icon" data-act="timeBack:-1" aria-label="Sonraki dönem"'+(timeBack?'':' disabled')+'>›</button></div></div>'+
+ '<div class="timeGrid"><div class="timeSum"><p class="bigNum timeTotal"><strong>'+hours(s.total)+'</strong> toplam</p>'+
+ (s.total?'<div class="timeShare" aria-hidden="true">'+s.rows.filter(x=>x.done).map(x=>'<i class="'+toneOf(x.area)+'" style="flex-grow:'+x.done+'"></i>').join('')+'</div>':'')+
+ '<dl class="timeGroups">'+s.groups.map(([n,m])=>'<div><dt>'+n+(n==='Akademik çalışma'&&s.lessons?'<small>'+hours(s.lessons)+' canlı ders dahil</small>':'')+'</dt><dd>'+hours(m)+'</dd></div>').join('')+'</dl>'+
+ (live?'<div class="timeLeft"><h3>Haftanın kalanı</h3><dl class="timeGroups"><div><dt>Takvimde saati belli</dt><dd>'+hours(s.ahead)+'</dd></div><div><dt>Akademik hedefe kalan<small>'+hours(s.own)+' / '+fmt(state.settings.weeklyHours)+' sa bireysel</small></dt><dd>'+hours(s.left)+'</dd></div></dl>'+
+ (s.open?'<div class="timeOpen"><p>Hedefin <b>'+hours(s.open)+'</b> kadarı için takvimde henüz yer yok.</p>'+btn('Saat belirle','blocksOpen','clock','secondary')+'</div>':'<p class="sub">'+(s.left?'Kalan hedefin takvimde yeri var.':'Haftalık hedef tamam.')+'</p>')+'</div>':'')+'</div>'+
+ '<div class="timeRows">'+(used.map(x=>'<div class="timeRow"><span class="timeName"><i class="'+toneOf(x.area)+'"></i>'+h(x.area)+'</span><span class="timeVal"><b>'+hours(x.done)+'</b>'+(x.done?' · %'+pct(x.done):'')+'</span><span class="timeBar"><i class="'+toneOf(x.area)+'" style="width:'+(x.done/max*100).toFixed(1)+'%"></i>'+(x.ahead?'<i class="next '+toneOf(x.area)+'" style="width:'+(x.ahead/max*100).toFixed(1)+'%"></i>':'')+'</span>'+(x.ahead?'<small>Takvimde '+hours(x.ahead)+' daha var</small>':'')+'</div>').join('')||'<p class="sub">Bu dönemde süre kaydı yok.</p>')+
+ (none.length&&used.length?'<p class="sub timeNone">Süre yazılmayan: '+h(none.map(x=>x.area).join(', '))+'</p>':'')+'</div></div></section>'
+}
 function yearNumbers(y){
  const on=x=>String(x||'').startsWith(y),sum=u=>{const ids=state.habits.filter(x=>x.unit===u).map(x=>x.id);return state.days.filter(r=>on(r.date)).reduce((n,r)=>n+ids.reduce((m,id)=>m+(r.h?.[id]||0),0),0)};
  const ls=state.lessons.filter(x=>on(x.date)),ts=state.examResults.filter(x=>x.kind==='Deneme'&&on(x.date)),lang=ts.filter(x=>['YÖKDİL','YDS'].includes(x.exam)&&Number.isFinite(x.score)).sort((a,b)=>a.date.localeCompare(b.date)),gain=lang.length>1?lang.at(-1).score-lang[0].score:null;
- return [[num(state.tasks.filter(t=>isDone(t)&&on(t.completedAt)).length),'iş bitti','tasks'],[num(Math.round(minSum(state.sessions.filter(s=>on(s.date)&&s.date<=today()&&counts(s)))/6)/10),'saat çalışma','study'],[num(sum('kelime')),'kelime','course'],[ls.filter(x=>x.status!=='kacti').length+(ls.length?' / '+ls.length:''),'ders','course'],[num(ts.length),'deneme','exams'],[num(sum('sayfa')),'sayfa','habits'],[num(state.days.filter(r=>on(r.date)&&r.mood>=4).length),'iyi gün','habits'],gain===null?[num(state.days.filter(r=>on(r.date)&&r.closed).length),'gün kapandı','habits']:[(gain>0?'+':'')+num(gain),'dil puanı farkı','exams']]
+ return [[num(state.tasks.filter(t=>isDone(t)&&on(t.completedAt)).length),'iş bitti','tasks'],[num(Math.round(minSum(state.sessions.filter(s=>on(s.date)&&s.date<=today()))/6)/10),'saat çalışma','study'],[num(sum('kelime')),'kelime','course'],[ls.filter(x=>x.status!=='kacti').length+(ls.length?' / '+ls.length:''),'ders','course'],[num(ts.length),'deneme','exams'],[num(sum('sayfa')),'sayfa','habits'],[num(state.days.filter(r=>on(r.date)&&r.mood>=4).length),'iyi gün','habits'],gain===null?[num(state.days.filter(r=>on(r.date)&&r.closed).length),'gün kapandı','habits']:[(gain>0?'+':'')+num(gain),'dil puanı farkı','exams']]
 }
 // Yılın haftaları: perşembesi o yıla düşen her hafta bir kutu.
 function yearWeeks(y){
@@ -1643,9 +1681,8 @@ function weekTasksCard(w){
  dayBars(w,d=>{const a=done.filter(t=>t.completedAt===d).length,b=open.filter(t=>taskDay(t)===d).length,n=a+b?Math.max(a?1:0,Math.round(a/(a+b)*8)):0;return '<span class="segs" title="'+a+' biten, '+b+' açık">'+Array.from({length:8},(_,i)=>'<i class="'+(8-i<=n?'on':'')+'"></i>').join('')+'</span>'})+'<p class="sub">'+(all?'Dolu sütun, o günün işleri bitti demek.':'Bu haftaya tarihli iş yok.')+'</p></section>'
 }
 function weekStudyCard(w){
- const rows=state.sessions.filter(s=>s.date>=w&&s.date<=addDays(w,6)&&s.date<=today()&&counts(s)),tone=s=>areaTone[s.area]||5,by=d=>[1,2,3,4,5].map(k=>[k,minSum(rows.filter(s=>s.date===d&&tone(s)===k))]).filter(x=>x[1]),max=Math.max(60,...weekDays7(w).map(d=>by(d).reduce((n,x)=>n+x[1],0)));
- const names=[...Object.entries(areaTone).map(([a,k])=>[k,a]),[5,'Diğer']].filter(([k])=>rows.some(s=>tone(s)===k));
- return '<section class="card">'+cardHead('Çalışma saatlerim','Bu hafta '+hours(minSum(rows)))+dayBars(w,d=>{const l=by(d),m=l.reduce((n,x)=>n+x[1],0);return '<b>'+(m?num(Math.round(m/6)/10):'')+'</b><span class="pile">'+l.map(([k,x])=>'<i class="tone'+k+'" style="height:'+Math.max(4,x/max*92).toFixed(1)+'px"></i>').join('')+'</span>'})+(names.length?'<p class="tones">'+names.map(([k,a])=>'<span><i class="tone'+k+'"></i>'+h(a)+'</span>').join('')+'</p>':'<p class="sub">Bu hafta süre kaydı yok.</p>')+'</section>'
+ const rows=allSessions(w,addDays(w,6)),names=areas.filter(a=>rows.some(s=>s.area===a)),by=d=>names.map(a=>[a,minSum(rows.filter(s=>s.date===d&&s.area===a))]).filter(x=>x[1]),max=Math.max(60,...weekDays7(w).map(d=>by(d).reduce((n,x)=>n+x[1],0)));
+ return '<section class="card">'+cardHead('Çalışma saatlerim','Bu hafta toplam '+hours(minSum(rows)))+dayBars(w,d=>{const l=by(d),m=l.reduce((n,x)=>n+x[1],0);return '<b>'+(m?num(Math.round(m/6)/10):'')+'</b><span class="pile">'+l.map(([a,x])=>'<i class="'+toneOf(a)+'" style="height:'+Math.max(4,x/max*92).toFixed(1)+'px"></i>').join('')+'</span>'})+(names.length?'<p class="tones">'+names.map(a=>'<span><i class="'+toneOf(a)+'"></i>'+h(a)+'</span>').join('')+'</p>':'<p class="sub">Bu hafta süre kaydı yok.</p>')+'</section>'
 }
 function weekEnergyCard(w){
  const e=d=>dayRow(d)?.energy||0,l=weekDays7(w).map(e).filter(Boolean),y=today().slice(0,4),all=state.days.filter(r=>r.date.startsWith(y)&&r.energy).map(r=>r.energy);
@@ -1669,7 +1706,7 @@ function panoramaPage(){
  const now=today(),thisYear=now.slice(0,4),y=panoYear||thisYear,w=startWeek(now),first=[...state.tasks.map(t=>t.completedAt),...state.sessions.map(s=>s.date),...state.days.map(r=>r.date)].filter(d=>d&&d<=now).map(d=>d.slice(0,4)).sort()[0]||thisYear;
  return '<div class="pano"><section class="card panoHero"><p class="eyebrow">Panorama · '+h(dateObj(now).toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'}))+'</p><h1>Küçük adımlar, <em>büyük</em> bir yol açıyor.</h1></section>'+
  '<section class="card panoNums">'+cardHead(y+' sayılarla','',first<thisYear||y!==thisYear?'<div class="dayNav"><button type="button" class="btn icon" data-act="panoYear:-1" aria-label="Önceki yıl"'+(y>first?'':' disabled')+'>‹</button><button type="button" class="btn icon" data-act="panoYear:1" aria-label="Sonraki yıl"'+(y<thisYear?'':' disabled')+'>›</button></div>':'')+'<div class="numGrid">'+yearNumbers(y).map(([n,t,to])=>'<button type="button" class="numTile" data-act="nav:'+to+'"><b>'+h(n)+'</b><small>'+t+'</small></button>').join('')+'</div></section>'+
- weekTasksCard(w)+weekStudyCard(w)+lifeCard(y)+weekHabitsCard(w)+roadCard()+weekEnergyCard(w)+'</div>'
+ timeCard()+weekTasksCard(w)+weekStudyCard(w)+lifeCard(y)+weekHabitsCard(w)+roadCard()+weekEnergyCard(w)+'</div>'
 }
 // Küçük kutlama: iş ya da alışkanlık yeni bittiyse dokunulan yerden dağılır.
 function burst(r){
@@ -1686,6 +1723,8 @@ document.addEventListener('click',e=>{
 document.addEventListener('click',e=>{
  const [cmd,a,b,c]=(e.target.closest('[data-act]')?.dataset.act||'').split(':');if(!state)return;
  if(cmd==='flow'){flowView=a;try{localStorage.setItem('rota-gunum',a)}catch{}render()}
+ if(cmd==='timeSpan'){timeSpan=a;timeBack=0;render()}
+ if(cmd==='timeBack'){timeBack=Math.max(0,timeBack+Number(a));render()}
  if(cmd==='panoYear'){const y=String(Number(panoYear||today().slice(0,4))+Number(a));panoYear=y===today().slice(0,4)?'':y;render()}
  if(cmd==='glass'){const x=state.habits.find(r=>r.id===a),n=Number(c);if(x){setHabit(x,b,habitValue(x,b)===n?n-1:n);saveHabit()}}
  if(e.target.id==='energy'&&!dayRow(today())?.energy)setEnergy(Number(e.target.value))
